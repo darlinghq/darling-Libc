@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.13)
 set(darwin_sources
 	atexit_receipt.c
 	compatibility_hacks.c
+	simd_matrix_identity.c
 	forceLibcToBuild.c
 	kvm.c
 	subsystem.c
