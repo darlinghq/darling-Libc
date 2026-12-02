@@ -98,7 +98,10 @@ SET_TARGET_PROPERTIES(libc-stdlib_cancelable PROPERTIES COMPILE_DEFINITIONS "BUI
 # Legacy variant
 if (TARGET_i386)
 	set(stdlib-legacy_sources FreeBSD/getopt.c FreeBSD/realpath.c
-		FreeBSD/setenv.c FreeBSD/putenv.c)
+		FreeBSD/setenv.c FreeBSD/putenv.c
+		FreeBSD/system_legacy.c)
+	# system() of the interface from before the UNIX 2003 change: the plain system symbol
+	SET_SOURCE_FILES_PROPERTIES(FreeBSD/system_legacy.c PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
 	add_library(libc-stdlib_legacy OBJECT ${stdlib-legacy_sources})
 	SET_TARGET_PROPERTIES(libc-stdlib_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
 endif (TARGET_i386)
