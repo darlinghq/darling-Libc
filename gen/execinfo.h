@@ -27,6 +27,7 @@
 #include <Availability.h>
 #include <os/base.h>
 #include <os/availability.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <uuid/uuid.h>
 
@@ -37,6 +38,10 @@ int backtrace(void**,int) __OSX_AVAILABLE_STARTING(__MAC_10_5, __IPHONE_2_0);
 API_AVAILABLE(macosx(10.14), ios(12.0), tvos(12.0), watchos(5.0))
 OS_EXPORT
 int backtrace_from_fp(void *startfp, void **array, int size);
+
+API_AVAILABLE(macosx(12.0), ios(15.0), tvos(15.0), watchos(8.0))
+OS_EXPORT
+size_t backtrace_async(void** array, size_t length, uint32_t *task_id);
 
 char** backtrace_symbols(void* const*,int) __OSX_AVAILABLE_STARTING(__MAC_10_5, __IPHONE_2_0);
 void backtrace_symbols_fd(void* const*,int,int) __OSX_AVAILABLE_STARTING(__MAC_10_5, __IPHONE_2_0);
