@@ -375,6 +375,16 @@ void _os_crash_fmt(os_log_pack_t pack, size_t pack_size)
 {
 	_os_crash_fmt_impl(pack, pack_size);
 }
+
+void
+_os_crash_msg(const char *fmt, char *msg)
+{
+	if (fmt) {
+		_os_crash_impl(fmt);
+	}
+	abort_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT,
+			NULL, 0, msg, 0);
+}
 #endif
 
 void
