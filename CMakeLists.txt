@@ -44,6 +44,25 @@ include_directories(BEFORE
 	"${CMAKE_CURRENT_SOURCE_DIR}/generated/private-include"
 )
 
+# The object libraries that also get a ppc slice (only with DARLING_PPC, see cmake/darling_ppc.cmake)
+# (without the _extsn variants: every function of them is already built with its DARWIN_EXTSN name in the
+# plain library, as the headers of the ppc compile give it that name)
+set(libc_ppc_object_libs
+	libc-db libc-compat libc-compat_cancelable libc-emulated libc-gdtoa libc-gen libc-gen_cancelable
+	libc-gmon libc-os libc-uuid libc-util libc-string libc-stdtime libc-sys libc-stdlib
+	libc-stdlib_cancelable libc-stdio libc-secure libc-regex
+	libc-posix1e libc-nls libc-net libc-net_cancelable libc-locale libc-darwin)
+# The legacy variants of the i386 slice (the pre-UNIX2003, pre-1050 and 32-bit inode names of Mac OS X 10.4 and
+# 10.5), which the ppc slice mirrors: they exist when the i386 slice is built
+if (TARGET_i386)
+	list(APPEND libc_ppc_object_libs
+		libc-stdio_legacy libc-compat_legacy libc-stdlib_legacy libc-stdtime_legacy libc-gen_legacy
+		libc-string_legacy libc-gdtoa_legacy libc-regex_legacy libc-locale_legacy libc-net_legacy
+		libc-gen_pre1050 libc-gen_noinode64 libc-sys_noinode64)
+endif ()
+set(DARLING_PPC_OBJECT_TARGETS ${libc_ppc_object_libs})
+set(DARLING_PPC_OBJECT_OPTIONS "-D__warn_references(name,warning)=")
+
 add_subdirectory(db) # produces libc-db
 add_subdirectory(compat-43) # produces libc-compat
 add_subdirectory(emulated) # produces libc-emulated
@@ -167,7 +186,13 @@ if (libc_intel_archs)
 endif ()
 
 set(DYLIB_INSTALL_NAME "/usr/lib/system/libsystem_c.dylib")
-add_circular(system_c FAT OBJECTS
+add_circular(system_c FAT PPC
+	PPC_OBJECT_LIBRARIES ${libc_ppc_object_libs}
+	PPC_SIBLINGS system_kernel platform
+	# names of the functions that the headers of the ppc compile give their 10.4 and 10.5 variants (the long
+	# double variants have no different implementation here: a long double is not converted)
+	PPC_LINK_OPTIONS -alias_list ${CMAKE_CURRENT_SOURCE_DIR}/ppc-aliases.txt
+	OBJECTS
 	$<TARGET_OBJECTS:libc-db>
 	$<TARGET_OBJECTS:libc-compat>
 	$<TARGET_OBJECTS:libc-compat_cancelable>

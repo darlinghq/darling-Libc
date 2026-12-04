@@ -12,3 +12,6 @@ set(posix1e_sources
 )
 
 add_library(libc-posix1e OBJECT ${posix1e_sources})
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-posix1e)
+endif ()

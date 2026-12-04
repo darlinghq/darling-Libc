@@ -10,4 +10,5 @@ set(darwin_sources
 	subsystem.c
 )
 
+set(PPC_OBJECT_EXCLUDE_libc-darwin compatibility_hacks.c) # ELF-specific
 add_darling_object_library(libc-darwin ${darwin_sources})

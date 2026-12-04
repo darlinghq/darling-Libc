@@ -320,7 +320,7 @@ __cxa_finalize(const void *dso)
 	}
 }
 
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(__ppc__) /* thread_local is Mac OS X 10.7 and later (libdyld thread variables) */
 /*
  * Support for thread_local in C++, using existing _tlv_atexit() in libdyld
  */

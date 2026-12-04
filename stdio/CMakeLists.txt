@@ -148,6 +148,11 @@ if (TARGET_i386)
 		FreeBSD/freopen.c FreeBSD/fwrite.c)
 
 	add_library(libc-stdio_legacy OBJECT ${stdio-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-stdio_legacy)
+	endif ()
+	# the legacy names are the plain ones: the DARWIN_EXTSN names belong to the library without a variant
+	set(PPC_OBJECT_OPTIONS_libc-stdio_legacy -U_DARWIN_C_SOURCE -DDEFFILEMODE=0666) # (the mode of fopen(), which is hidden without _DARWIN_C_SOURCE)
 	SET_TARGET_PROPERTIES(libc-stdio_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
 endif (TARGET_i386)
 

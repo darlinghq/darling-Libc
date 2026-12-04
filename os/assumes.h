@@ -73,7 +73,7 @@ __BEGIN_DECLS
 		os_hardware_trap();		\
 	})
 
-#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
+#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(DARLING_NO_OS_LOG)
 #include <os/log_private.h>
 
 #define __os_crash_fmt(...) \
@@ -288,7 +288,7 @@ os_set_crash_callback(os_crash_callback_t callback) {
 
 #pragma mark os_assert
 
-#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
+#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(DARLING_NO_OS_LOG)
 
 #define _os_assert_crash(value, expression) ({ \
 		os_crash("assertion failure: \"" expression "\" -> %lld", value); \
@@ -343,7 +343,7 @@ os_set_crash_callback(os_crash_callback_t callback) {
 	} \
 })
 
-#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
+#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(DARLING_NO_OS_LOG)
 
 #define __os_assert_msg(e, fmt, ...) __extension__({ \
 	__typeof__(e) _e = (e); \

@@ -36,6 +36,9 @@ add_darling_object_library(libc-net ${net_sources})
 # ***
 set(net-cancelable_sources FreeBSD/send.c FreeBSD/recv.c)
 add_library(libc-net_cancelable OBJECT ${net-cancelable_sources})
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-net_cancelable)
+endif ()
 SET_TARGET_PROPERTIES(libc-net_cancelable PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -DBUILDING_VARIANT -DVARIANT_CANCELABLE -U__DARWIN_NON_CANCELABLE=1")
 
 # ***
@@ -44,6 +47,9 @@ SET_TARGET_PROPERTIES(libc-net_cancelable PROPERTIES COMPILE_FLAGS "-U__DARWIN_U
 if (TARGET_i386)
 	set(net-legacy_sources FreeBSD/recv.c FreeBSD/send.c)
 	add_library(libc-net_legacy OBJECT ${net-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-net_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-net_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T -D_DARWIN_NO_64_BIT_INODE")
 endif (TARGET_i386)

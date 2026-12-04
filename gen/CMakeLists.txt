@@ -154,6 +154,9 @@ set(gen_sources ${gen_sources}
 	NetBSD/utmpx.c
 )
 
+# The ppc slice has no Blocks
+set(PPC_OBJECT_EXCLUDE_libc-gen FreeBSD/scandir_b.c FreeBSD/arc4random.c)
+set(PPC_OBJECT_EXTRA_SOURCES_libc-gen ppc_arc4random.c) # no corecrypto there
 add_darling_object_library(libc-gen ${gen_sources})
 
 # ***
@@ -161,6 +164,9 @@ add_darling_object_library(libc-gen ${gen_sources})
 # ***
 set(gen-cancelable_sources FreeBSD/lockf.c nanosleep.c FreeBSD/pause.c FreeBSD/sleep.c FreeBSD/termios.c FreeBSD/usleep.c FreeBSD/wait.c FreeBSD/waitpid.c)
 add_library(libc-gen_cancelable OBJECT ${gen-cancelable_sources})
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-gen_cancelable)
+endif ()
 #SET_TARGET_PROPERTIES(libc-gen_cancelable PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_CANCELABLE")
 set_target_properties(libc-gen_cancelable PROPERTIES COMPILE_FLAGS "-D__DARWIN_NON_CANCELABLE=0 -DBUILDING_VARIANT -DVARIANT_CANCELABLE")
 
@@ -172,6 +178,9 @@ set_target_properties(libc-gen_cancelable PROPERTIES COMPILE_FLAGS "-D__DARWIN_N
 if (TARGET_i386 OR TARGET_x86_64)
 set(gen-noinode64_sources FreeBSD/seekdir.c FreeBSD/readdir.c FreeBSD/scandir.c FreeBSD/rewinddir.c FreeBSD/telldir.c fts.c FreeBSD/getmntinfo.c FreeBSD/glob.c FreeBSD/opendir.c nftw.c)
 add_library(libc-gen_noinode64 OBJECT ${gen-noinode64_sources})
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-gen_noinode64)
+endif ()
 SET_TARGET_PROPERTIES(libc-gen_noinode64 PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -U__DARWIN_64_BIT_INO_T -DVARIANT_INODE32 -DBUILDING_VARIANT -D_DARWIN_NO_64_BIT_INODE")
 endif (TARGET_i386 OR TARGET_x86_64)
 
@@ -189,6 +198,9 @@ if (TARGET_i386)
 		confstr.c crypt.c nftw.c FreeBSD/opendir.c nanosleep.c)
 
 	add_library(libc-gen_legacy OBJECT ${gen-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-gen_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-gen_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T -D_DARWIN_NO_64_BIT_INODE")
 endif (TARGET_i386)
@@ -216,6 +228,9 @@ if (TARGET_i386 OR TARGET_x86_64)
 set(gen-pre1050_sources FreeBSD/daemon.c)
 
 add_library(libc-gen_pre1050 OBJECT ${gen-pre1050_sources})
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-gen_pre1050)
+endif ()
 SET_TARGET_PROPERTIES(libc-gen_pre1050 PROPERTIES COMPILE_FLAGS "-DBUILDING_VARIANT -DVARIANT_PRE1050 -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
 endif (TARGET_i386 OR TARGET_x86_64)
 

@@ -776,7 +776,11 @@ glob3(Char *pathbuf, Char *pathend, Char *pathend_last,
 		return (GLOB_NOSPACE);
 	}
 	*pathend = EOS;
+#ifdef __BLOCKS__
 	if ((pglob->gl_errfunc != NULL || pglob->gl_errblk != NULL) &&
+#else
+	if (pglob->gl_errfunc != NULL &&
+#endif /* __BLOCKS__ */
 	    g_Ctoc(pathbuf, buf, sizeof(buf), loc)) {
 		errno = E2BIG;
 		return (GLOB_NOSPACE);

@@ -46,9 +46,9 @@ __FBSDID("$FreeBSD: src/lib/libc/gen/sysctl.c,v 1.6 2007/01/09 00:27:55 imp Exp 
 #include "sysctl_internal.h"
 
 
+__attribute__((disable_tail_calls))
 int
 sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, size_t newlen)
-__attribute__((disable_tail_calls))
 {
 	if (name[0] != CTL_USER) {
 		if (namelen == 2 && name[0] == CTL_KERN && name[1] == KERN_EXEC) {
