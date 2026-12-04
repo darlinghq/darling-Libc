@@ -45,11 +45,19 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 		unsigned skip, void *startfp)
 {
 	void *frame, *next;
-	pthread_t self = pthread_self();
-	void *stacktop = pthread_get_stackaddr_np(self);
-	void *stackbot = stacktop - pthread_get_stacksize_np(self);
+	pthread_t self;
+	void *stacktop;
+	void *stackbot;
 
+	if (nb == NULL)
+		return;
 	*nb = 0;
+	if (buffer == NULL || max == 0)
+		return;
+
+	self = pthread_self();
+	stacktop = pthread_get_stackaddr_np(self);
+	stackbot = stacktop - pthread_get_stacksize_np(self);
 
 	// Rely on the fact that our caller has an empty stackframe (no local vars)
 	// to determine the minimum size of a stackframe (frame ptr & return addr)
@@ -102,6 +110,16 @@ _thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 __attribute__((disable_tail_calls))
 void
 thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb)
+{
+	__thread_stack_pcs(buffer, max, nb, 0, NULL);
+}
+
+// Exported by macOS libsystem_c and invoked by Foundation's
+// +[NSThread callStackReturnAddresses] / +[NSThread callStackSymbols].
+// Keeping disable_tail_calls preserves the exact 2-frame skip expected by callers.
+__attribute__((disable_tail_calls))
+void
+thread_stack_async_pcs(vm_address_t *buffer, unsigned max, unsigned *nb)
 {
 	__thread_stack_pcs(buffer, max, nb, 0, NULL);
 }
