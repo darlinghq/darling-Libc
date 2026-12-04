@@ -82,6 +82,9 @@ if (TARGET_i386)
 	set(locale-legacy_sources
 		FreeBSD/wcsftime.c)
 	add_library(libc-locale_legacy OBJECT ${locale-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-locale_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-locale_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
 endif (TARGET_i386)

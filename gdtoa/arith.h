@@ -35,6 +35,9 @@
 #define Intcast (int)(long)
 #define Double_Align
 #define X64_bit_pointers
+#elif defined(__ppc__)
+#define IEEE_MC68k
+#define Arith_Kind_ASL 2
 #elif defined(__arm__)
 #if __VFP_FP__
 #define IEEE_8087

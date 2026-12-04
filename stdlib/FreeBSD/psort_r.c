@@ -1,3 +1,4 @@
+#if !defined(__ppc__) /* WHOLE-FILE: psort_r is Mac OS X 10.6 and later (libdispatch and the commpage CPU count) */
 /****************************************************************************/
 /*-
  * Copyright (c) 1992, 1993
@@ -429,3 +430,5 @@ psort(void *a, size_t n, size_t es, cmp_t *cmp)
 	qsort(a, n, es, cmp);
 #endif
 }
+
+#endif /* !__ppc__ */

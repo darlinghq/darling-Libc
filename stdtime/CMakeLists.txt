@@ -37,5 +37,8 @@ if (TARGET_i386)
 		FreeBSD/strftime.c
 		FreeBSD/strptime.c)
 	add_library(libc-stdtime_legacy OBJECT ${stdtime-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-stdtime_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-stdtime_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
 endif (TARGET_i386)

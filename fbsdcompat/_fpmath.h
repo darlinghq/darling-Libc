@@ -100,6 +100,34 @@ union IEEEl2bits {
         (a)[1] = (uint32_t)(u).bits.manh;               \
 } while(0)
 
+#elif defined(__ppc__)
+
+/*
+ * The 32-bit PowerPC long double is a pair of doubles (106 significant bits). Only the high double is
+ * described here, which is what the conversion routines in libc see: a long double is formatted and
+ * parsed with the precision of a double. Big endian.
+ */
+union IEEEl2bits {
+	long double	e;
+	struct {
+		unsigned int	sign	:1;
+		unsigned int	exp	:11;
+		unsigned int	manh	:20;
+		unsigned int	manl	:32;
+	} bits;
+};
+
+#define LDBL_NBIT	0
+#define mask_nbit_l(u)	((void)0)
+
+#define LDBL_MANH_SIZE	20
+#define LDBL_MANL_SIZE	32
+
+#define LDBL_TO_ARRAY32(u, a) do {			\
+	(a)[0] = (uint32_t)(u).bits.manl;		\
+	(a)[1] = (uint32_t)(u).bits.manh;		\
+} while(0)
+
 #else
 #error unsupported architecture
 #endif

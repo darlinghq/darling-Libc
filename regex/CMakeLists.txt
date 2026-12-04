@@ -28,6 +28,9 @@ if (TARGET_i386)
 	set(regex-legacy_sources
 		TRE/lib/regcomp.c)
 	add_library(libc-regex_legacy OBJECT ${regex-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-regex_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-regex_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
 endif (TARGET_i386)

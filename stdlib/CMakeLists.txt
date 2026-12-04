@@ -88,11 +88,16 @@ SET_SOURCE_FILES_PROPERTIES(FreeBSD/realpath.c PROPERTIES COMPILE_FLAGS "${CMAKE
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/setenv.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_SETENV -DLIBC_ALIAS_UNSETENV")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/putenv.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_PUTENV")
 
+# The ppc slice has no Blocks
+set(PPC_OBJECT_EXCLUDE_libc-stdlib qsort_b.c FreeBSD/heapsort_b.c FreeBSD/merge_b.c FreeBSD/psort_b.c)
 add_darling_object_library(libc-stdlib ${stdlib_sources})
 
 # Cancelable variant
 set(stdlib-cancelable_sources FreeBSD/system.c)
 add_library(libc-stdlib_cancelable OBJECT ${stdlib-cancelable_sources})
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-stdlib_cancelable)
+endif ()
 SET_TARGET_PROPERTIES(libc-stdlib_cancelable PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_CANCELABLE")
 
 # Legacy variant
@@ -103,6 +108,9 @@ if (TARGET_i386)
 	# system() of the interface from before the UNIX 2003 change: the plain system symbol
 	SET_SOURCE_FILES_PROPERTIES(FreeBSD/system_legacy.c PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
 	add_library(libc-stdlib_legacy OBJECT ${stdlib-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-stdlib_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-stdlib_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
 endif (TARGET_i386)
 

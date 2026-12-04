@@ -49,6 +49,9 @@ if (TARGET_i386)
 		FreeBSD/gdtoa-strtodg.c
 		FreeBSD/gdtoa-strtof.c)
 	add_library(libc-gdtoa_legacy OBJECT ${gdtoa-legacy_sources})
+	if (DARLING_PPC)
+		darling_ppc_object_library(libc-gdtoa_legacy)
+	endif ()
 	SET_TARGET_PROPERTIES(libc-gdtoa_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
 endif (TARGET_i386)
