@@ -285,6 +285,14 @@ add_darling_static_library(libc_static SOURCES
 add_dependencies(libc_static ranlib ${APPLE_TARGET_TRIPLET_PRIMARY}-ar)
 set_target_properties(libc_static PROPERTIES COMPILE_FLAGS "-ffunction-sections")
 
+# The static library of the ppc dyld: the same objects, as far as the ppc slice has them (the _extsn variants are
+# in the plain libraries there)
+if (DARLING_PPC)
+	darling_ppc_static_library(libc_static OBJECT_LIBRARIES
+		libc-gen_dyld libc-stdlib_dyld libc-string_dyld libc-sys_dyld libc-locale libc-stdio libc-stdtime libc-string
+		libc-gdtoa_dyld libc-secure libc-uuid libc-os libc-darwin)
+endif ()
+
 add_library(libc_static64 STATIC $<TARGET_OBJECTS:libc-x86_64>)
 add_dependencies(libc_static64 ranlib ${APPLE_TARGET_TRIPLET_PRIMARY}-ar)
 add_library(libc_static32 STATIC $<TARGET_OBJECTS:libc-i386>)
