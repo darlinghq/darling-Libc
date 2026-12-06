@@ -58,4 +58,7 @@ endif (TARGET_i386 OR TARGET_x86_64)
 
 add_library(libc-sys_dyld OBJECT gettimeofday.c crt_externs.c sigaction.c)
 SET_TARGET_PROPERTIES(libc-sys_dyld PROPERTIES COMPILE_FLAGS "-UBUILDING_VARIANT -DVARIANT_DYLD -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN")
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-sys_dyld)
+endif ()
 

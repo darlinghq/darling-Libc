@@ -243,4 +243,9 @@ add_library(libc-gen_dyld OBJECT FreeBSD/arc4random.c FreeBSD/closedir.c dirfd.c
 	FreeBSD/isatty.c FreeBSD/termios.c FreeBSD/getprogname.c FreeBSD/vis.c FreeBSD/err.c FreeBSD/usleep.c errlst.c)
 
 SET_TARGET_PROPERTIES(libc-gen_dyld PROPERTIES COMPILE_FLAGS "-UBUILDING_VARIANT -DVARIANT_DYLD -DVARIANT_DARWINEXTSN -D__DARWIN_NON_CANCELABLE=1 -D__DARWIN_UNIX03=1")
+if (DARLING_PPC)
+	set(PPC_OBJECT_EXCLUDE_libc-gen_dyld FreeBSD/arc4random.c)
+	set(PPC_OBJECT_EXTRA_SOURCES_libc-gen_dyld ppc_arc4random.c) # no corecrypto there
+	darling_ppc_object_library(libc-gen_dyld)
+endif ()
 

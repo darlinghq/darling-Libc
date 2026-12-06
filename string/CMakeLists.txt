@@ -100,4 +100,7 @@ add_library(libc-string_dyld OBJECT
 	FreeBSD/strerror.c
 )
 SET_TARGET_PROPERTIES(libc-string_dyld PROPERTIES COMPILE_FLAGS "-UBUILDING_VARIANT -DVARIANT_DYLD -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN")
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-string_dyld)
+endif ()
 

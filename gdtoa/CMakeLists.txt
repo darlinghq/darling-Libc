@@ -40,6 +40,9 @@ set(gdtoa_sources ${gdtoa_sources}
 add_darling_object_library(libc-gdtoa ${gdtoa_sources})
 add_library(libc-gdtoa_dyld OBJECT ${gdtoa_sources})
 set_target_properties(libc-gdtoa_dyld PROPERTIES COMPILE_FLAGS "-DVARIANT_DYLD")
+if (DARLING_PPC)
+	darling_ppc_object_library(libc-gdtoa_dyld)
+endif ()
 make_fat(libc-gdtoa_dyld)
 
 # Legacy variant
