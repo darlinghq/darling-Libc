@@ -251,6 +251,23 @@ _os_crash_fmt_impl(os_log_pack_t pack, size_t pack_size)
 	const char *message = pack->olp_format;
 	_os_crash_impl(message);
 
+#ifdef DARLING
+	/*
+	 * Darling: libsystem_c is not linked with libsystem_trace, and dyld, which
+	 * links a static copy of this file, has no dlopen(): look the composer up
+	 * at run time, as Libc-1534.100.14 and earlier did.
+	 */
+	char *(*_os_log_pack_send_and_compose)(os_log_pack_t, os_log_t,
+			os_log_type_t, char *, size_t) =
+			dlsym(RTLD_DEFAULT, "os_log_pack_send_and_compose");
+	if (!_os_log_pack_send_and_compose) return false;
+
+	os_log_t __os_log_default = dlsym(RTLD_DEFAULT, "_os_log_default");
+	if (!__os_log_default) return false;
+
+	char *composed = _os_log_pack_send_and_compose(pack, __os_log_default,
+			OS_LOG_TYPE_ERROR, NULL, 0);
+#else
 	/*
 	 * If libtrace has been initialized then we can call it
 	 */
@@ -262,6 +279,7 @@ _os_crash_fmt_impl(os_log_pack_t pack, size_t pack_size)
 
 	char *composed = os_log_pack_send_and_compose(pack, OS_LOG_DEFAULT,
 			OS_LOG_TYPE_ERROR, NULL, 0);
+#endif
 
 	abort_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT, pack, pack_size, composed, 0);
 }
