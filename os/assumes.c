@@ -67,6 +67,7 @@ typedef struct dl_info {
 static const char *
 _os_basename(const char *p)
 {
+	if (!p) return "unknown";
 	return ((strrchr(p, '/') ? : p - 1) + 1);
 }
 #endif
@@ -104,6 +105,12 @@ _os_get_image_uuid(void *hdr, uuid_t uuid)
 #else
 	struct mach_header *hdr32or64 = (struct mach_header *)hdr;
 #endif /* __LP64__ */
+	/* not a Mach-O header (or no header at all): there is no UUID to read */
+	if (!hdr32or64 || (hdr32or64->magic != 0xfeedfacf && hdr32or64->magic != 0xfeedface &&
+			   hdr32or64->magic != 0xcffaedfe && hdr32or64->magic != 0xcefaedfe)) {
+		uuid_clear(uuid);
+		return;
+	}
 
 	size_t i = 0;
 	size_t next = sizeof(*hdr32or64);
@@ -191,9 +198,9 @@ __attribute__((always_inline))
 static void
 _os_construct_message(uint64_t code, _SIMPLE_STRING asl_message, Dl_info *info, char *buff, size_t sz)
 {
-	const char *image_name = NULL;
+	const char *image_name = "unknown";
 	uintptr_t offset = 0;
-	uuid_string_t uuid_str;
+	uuid_string_t uuid_str = {0};
 
 #if !TARGET_OS_DRIVERKIT
 	void *ret = __builtin_return_address(0);
