@@ -37,6 +37,13 @@ set(gdtoa_sources ${gdtoa_sources}
 #SET_SOURCE_FILES_PROPERTIES(FreeBSD/gdtoa-strtod.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_STRTOD -DLIBC_ALIAS_STRTOD_L")
 #SET_SOURCE_FILES_PROPERTIES(FreeBSD/gdtoa-strtof.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_STRTOF -DLIBC_ALIAS_STRTOF_L")
 
+# The long double of 32-bit PowerPC is a pair of doubles, the others' is IEEE extended precision: the ppc slice has the
+# conversions of the first (machdep_ldisdd.c) in place of the second (machdep_ldisx.c)
+set(PPC_OBJECT_EXCLUDE_libc-gdtoa FreeBSD/machdep_ldisx.c)
+set(PPC_OBJECT_EXTRA_SOURCES_libc-gdtoa FreeBSD/machdep_ldisdd.c)
+set(PPC_OBJECT_EXCLUDE_libc-gdtoa_dyld FreeBSD/machdep_ldisx.c)
+set(PPC_OBJECT_EXTRA_SOURCES_libc-gdtoa_dyld FreeBSD/machdep_ldisdd.c)
+
 add_darling_object_library(libc-gdtoa ${gdtoa_sources})
 add_library(libc-gdtoa_dyld OBJECT ${gdtoa_sources})
 set_target_properties(libc-gdtoa_dyld PROPERTIES COMPILE_FLAGS "-DVARIANT_DYLD")

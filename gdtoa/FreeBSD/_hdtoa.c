@@ -32,6 +32,9 @@ __FBSDID("$FreeBSD: src/lib/libc/gdtoa/_hdtoa.c,v 1.5 2007/05/08 02:59:37 das Ex
 #include <math.h>
 #include "fpmath.h"
 #include "gdtoaimp.h"
+#if defined(__ppc__)
+#include "ppc_dd_exact.h"
+#endif
 
 /* Strings values used by dtoa() */
 #define	INFSTR	"Infinity"
@@ -216,7 +219,78 @@ return_zero:
 	return (s0);
 }
 
-#if (LDBL_MANT_DIG > DBL_MANT_DIG)
+#if defined(__ppc__)
+
+/*
+ * This is the long double version of __hdtoa() for 32-bit PowerPC, where a long double is the sum of two
+ * doubles. The digits are those of that sum, exactly, with the leading digit 1 and the number of bits it
+ * spans as long as it needs, so that no digit of it is lost. A non-finite high double is the whole value.
+ */
+char *
+__hldtoa(long double e, const char *xdigs, int ndigits, int *decpt, int *sign,
+    char **rve)
+{
+	dd_pair u;
+	dd_exact x;
+	char *s, *s0;
+	int fraction, sigfigs, bufsize, i;
+
+	u.e = e;
+	if (!isfinite(u.d[0]))
+		return (__hdtoa(u.d[0], xdigs, ndigits, decpt, sign, rve));
+	dd_sum(u.d, &x);
+	*sign = x.sign;
+	if (x.nbits == 0) {
+		*decpt = 1;
+		return (nrv_alloc("0", rve, 1));
+	}
+	/* the bits below the leading one, in groups of four */
+	fraction = (x.nbits - 1 + 3) / 4;
+	sigfigs = 1 + fraction;
+	*decpt = x.be + x.nbits;
+
+	if (ndigits == 0)		/* dtoa() compatibility */
+		ndigits = 1;
+	bufsize = (sigfigs > ndigits) ? sigfigs : ndigits;
+	s0 = rv_alloc(bufsize);
+	for (s = s0 + bufsize - 1; s > s0 + sigfigs - 1; s--)
+		*s = 0;
+	s0[0] = 1;
+	for (i = 1; i <= fraction; i++) {
+		/* the group of bits from x.nbits - 2 - 4 * (i - 1) down to 4 below it, those under bit 0 being zero */
+		int top = x.nbits - 2 - 4 * (i - 1);
+		int digit = 0, b;
+
+		for (b = 0; b < 4; b++) {
+			int bit = top - b;
+
+			digit <<= 1;
+			if (bit >= 0)
+				digit |= (x.bits[bit >> 5] >> (bit & 31)) & 1;
+		}
+		s0[i] = digit;
+	}
+
+	/* If ndigits < 0, we are expected to auto-size the precision. */
+	if (ndigits < 0) {
+		for (ndigits = sigfigs; s0[ndigits - 1] == 0; ndigits--)
+			;
+	}
+
+	if (sigfigs > ndigits && s0[ndigits] != 0)
+		dorounding(s0, ndigits, x.sign, decpt);
+
+	s = s0 + ndigits;
+	if (rve != NULL)
+		*rve = s;
+	*s-- = '\0';
+	for (; s >= s0; s--)
+		*s = xdigs[(unsigned int)*s];
+
+	return (s0);
+}
+
+#elif (LDBL_MANT_DIG > DBL_MANT_DIG)
 
 /*
  * This is the long double version of __hdtoa().

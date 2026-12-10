@@ -104,8 +104,8 @@ union IEEEl2bits {
 
 /*
  * The 32-bit PowerPC long double is a pair of doubles (106 significant bits). Only the high double is
- * described here, which is what the conversion routines in libc see: a long double is formatted and
- * parsed with the precision of a double. Big endian.
+ * described here; the conversions of long double to and from text (gdtoa/FreeBSD/machdep_ldisdd.c,
+ * _ldtoa.c, _hdtoa.c) work on both doubles. Big endian.
  */
 union IEEEl2bits {
 	long double	e;
