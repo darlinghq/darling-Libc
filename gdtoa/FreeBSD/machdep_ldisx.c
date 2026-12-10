@@ -37,6 +37,9 @@ __FBSDID("$FreeBSD: src/lib/libc/gdtoa/machdep_ldisx.c,v 1.2 2003/04/09 05:58:43
 
 #include "gdtoaimp.h"
 
+#if !defined(__ppc__)
+
+
 long double
 strtold(const char * __restrict s, char ** __restrict sp)
 {
@@ -55,3 +58,4 @@ strtold_l(const char * __restrict s, char ** __restrict sp, locale_t loc)
 	strtopx(s, sp, &result, loc);
 	return result;
 }
+#endif

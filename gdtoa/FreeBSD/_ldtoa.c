@@ -34,6 +34,9 @@ __FBSDID("$FreeBSD: src/lib/libc/gdtoa/_ldtoa.c,v 1.5 2007/12/09 19:48:57 das Ex
 #include <stdlib.h>
 #include "fpmath.h"
 #include "gdtoaimp.h"
+#if defined(__ppc__)
+#include "ppc_dd_exact.h"
+#endif
 
 /*
  * ldtoa() is a wrapper for gdtoa() that makes it smell like dtoa(),
@@ -50,6 +53,40 @@ __ldtoa(long double *ld, int mode, int ndigits, int *decpt, int *sign,
 	/* On arm, double == long double, so short circuit this */
 	char * ret = __dtoa((double)*ld, mode, ndigits, decpt, sign, rve);
 	if (*decpt == 9999)
+		*decpt = INT_MAX;
+	return ret;
+#elif defined(__ppc__)
+	/*
+	 * On 32-bit PowerPC a long double is the sum of two doubles. A high double that is not finite is the whole
+	 * value (its low double is ignored); otherwise the exact sum is converted.
+	 */
+	FPI fpi = {
+		0,				/* nbits, the length of the sum */
+		-(1 << 20),			/* emin: no limit, every bit of the sum is a bit of the value */
+		1 << 20,			/* emax */
+		FLT_ROUNDS,
+		0
+	};
+	dd_pair u;
+	dd_exact x;
+	int kind;
+	char *ret;
+
+	u.e = *ld;
+	if (!isfinite(u.d[0])) {
+		ret = __dtoa(u.d[0], mode, ndigits, decpt, sign, rve);
+		if (*decpt == 9999)
+			*decpt = INT_MAX;
+		return ret;
+	}
+	dd_sum(u.d, &x);
+	*sign = x.sign;
+	/* gdtoa knows nothing about the sign: with a negative number the rounding modes 2 and 3 swap */
+	fpi.rounding ^= (fpi.rounding >> 1) & x.sign;
+	fpi.nbits = x.nbits ? x.nbits : 1;
+	kind = x.nbits ? STRTOG_Normal : STRTOG_Zero;
+	ret = gdtoa(&fpi, x.be, x.bits, &kind, mode, ndigits, decpt, rve);
+	if (*decpt == -32768)
 		*decpt = INT_MAX;
 	return ret;
 #else

@@ -36,6 +36,9 @@
 
 #include "gdtoaimp.h"
 
+#if defined(__ppc__)
+
+
 long double
 strtold(const char * __restrict s, char ** __restrict sp)
 {
@@ -54,3 +57,4 @@ strtold_l(const char * __restrict s, char ** __restrict sp, locale_t loc)
 	strtopdd(s, sp, (double *)&result, loc);
 	return result;
 }
+#endif
