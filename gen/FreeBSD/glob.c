@@ -331,6 +331,7 @@ glob(const char * __restrict pattern, int flags,
 	return (rv);
 }
 
+#if !defined(__APPLE__) || defined(__BLOCKS__) /* Darling: the ppc slice is built without Blocks */
 int
 glob_b(const char * __restrict pattern, int flags,
 #ifdef __APPLE__
@@ -349,6 +350,7 @@ glob_b(const char * __restrict pattern, int flags,
 
 	return (rv);
 }
+#endif
 
 static int
 globexp0(const Char *pattern, glob_t *pglob, struct glob_limit *limit,
@@ -1232,12 +1234,14 @@ err_aborted(glob_t *pglob, int err, char *buf)
 	int rv = 0;
 
 	if ((pglob->gl_flags & _GLOB_ERR_BLOCK) != 0) {
+#if !defined(__APPLE__) || defined(__BLOCKS__) /* Darling: without Blocks there is no glob_b to set the block */
 		if (pglob->gl_errblk != NULL)
 #ifdef __APPLE__
 			rv = pglob->gl_errblk(buf, errno);
 #else
 			rv = CALL_BLOCK((glob_b_block)pglob->gl_errblk, buf,
 			    errno);
+#endif
 #endif
 	} else if (pglob->gl_errfunc != NULL) {
 		rv = pglob->gl_errfunc(buf, errno);
