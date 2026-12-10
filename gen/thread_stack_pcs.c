@@ -138,11 +138,21 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 		unsigned skip, void *startfp, bool allow_async)
 {
 	void *frame, *next;
-	pthread_t self = pthread_self();
-	void *stacktop = pthread_get_stackaddr_np(self);
-	void *stackbot = stacktop - pthread_get_stacksize_np(self);
+	pthread_t self;
+	void *stacktop;
+	void *stackbot;
 	unsigned int has_extended_frame = 0;
+
+	// Callers (Foundation's call stack methods among them) may pass no count, no buffer or no room: nothing to gather
+	if (nb == NULL)
+		return 0;
 	*nb = 0;
+	if (buffer == NULL || max == 0)
+		return 0;
+
+	self = pthread_self();
+	stacktop = pthread_get_stackaddr_np(self);
+	stackbot = stacktop - pthread_get_stacksize_np(self);
 
 	// Rely on the fact that our caller has an empty stackframe (no local vars)
 	// to determine the minimum size of a stackframe (frame ptr & return addr)
