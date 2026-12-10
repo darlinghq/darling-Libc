@@ -11,6 +11,7 @@ include_directories("${CMAKE_CURRENT_SOURCE_DIR}/FreeBSD")
 include_directories("${CMAKE_CURRENT_SOURCE_DIR}")
 
 set(stdio_sources
+	stdio_init.c
 	xprintf_all_in_one.c
 	xprintf_comp.c
 	xprintf_domain.c

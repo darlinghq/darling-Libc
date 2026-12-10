@@ -85,6 +85,7 @@
 #define		_listen				listen
 #define		_nanosleep			nanosleep
 #define		_open				open
+#define		_openat				openat
 #define		_pause				pause
 #define		_poll				poll
 #define		_pthread_cond_broadcast		pthread_cond_broadcast
@@ -163,6 +164,7 @@
 #define		__raise				raise
 #define		__signalcontext			signalcontext
 #define		__sleep				sleep
+#define		__strchrnul			strchrnul
 #define		__strtok_r			strtok_r
 #define		__swapcontext			swapcontext
 #define		__system			system

@@ -1,4 +1,3 @@
-#if !defined(__ppc__) /* WHOLE-FILE: psort_r is Mac OS X 10.6 and later (libdispatch and the commpage CPU count) */
 /****************************************************************************/
 /*-
  * Copyright (c) 1992, 1993
@@ -46,6 +45,8 @@ __FBSDID("$FreeBSD: src/lib/libc/stdlib/qsort.c,v 1.15 2008/01/14 09:21:34 das E
 #include <os/lock.h>
 #define __APPLE_API_PRIVATE
 #include <machine/cpu_capabilities.h>
+
+#include "libc_private.h" // for LIBC_ABORT
 
 #ifdef I_AM_PSORT_R
 typedef int		 cmp_t(void *, const void *, const void *);
@@ -154,9 +155,7 @@ returnargs(struct shared *shared, union args *args)
 	es % sizeof(long) ? 2 : es == sizeof(long)? 0 : 1;
 
 static inline void
-swapfunc(a, b, n, swaptype)
-	char *a, *b;
-	int n, swaptype;
+swapfunc(char *a, char *b, int n, int swaptype)
 {
 	if(swaptype <= 1)
 		swapcode(long, a, b, n)
@@ -430,5 +429,3 @@ psort(void *a, size_t n, size_t es, cmp_t *cmp)
 	qsort(a, n, es, cmp);
 #endif
 }
-
-#endif /* !__ppc__ */

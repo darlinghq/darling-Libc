@@ -101,9 +101,7 @@ __private_extern__ const char *__get_locale_env(int);
 #define	UNLOCK_AND_RETURN(x)	{XL_UNLOCK(&__global_locale); return (x);}
 
 char *
-setlocale(category, locale)
-	int category;
-	const char *locale;
+setlocale(int category, const char *locale)
 {
 	int i, j, len, saverr, save__numeric_fp_cvt;
         const char *env, *r;
@@ -196,7 +194,7 @@ setlocale(category, locale)
 
 	save__numeric_fp_cvt = __global_locale.__numeric_fp_cvt;
 	save__lc_numeric_loc = __global_locale.__lc_numeric_loc;
-	XL_RETAIN(save__lc_numeric_loc);
+	xlocale_retain(save__lc_numeric_loc);
 	for (i = 1; i < _LC_LAST; ++i) {
 		(void)strcpy(saved_categories[i], current_categories[i]);
 		if (loadlocale(i) == NULL) {
@@ -211,17 +209,17 @@ setlocale(category, locale)
 			}
 			__global_locale.__numeric_fp_cvt = save__numeric_fp_cvt;
 			__global_locale.__lc_numeric_loc = save__lc_numeric_loc;
-			XL_RELEASE(save__lc_numeric_loc);
+			xlocale_release(save__lc_numeric_loc);
 			errno = saverr;
 			UNLOCK_AND_RETURN (NULL);
 		}
 	}
-	XL_RELEASE(save__lc_numeric_loc);
+	xlocale_release(save__lc_numeric_loc);
 	UNLOCK_AND_RETURN (currentlocale());
 }
 
 static char *
-currentlocale()
+currentlocale(void)
 {
 	int i;
 
@@ -250,8 +248,7 @@ currentlocale()
 }
 
 static char *
-loadlocale(category)
-	int category;
+loadlocale(int category)
 {
 	char *new = new_categories[category];
 	char *old = current_categories[category];
@@ -300,6 +297,7 @@ loadlocale(category)
 
 	if (func(new, &__global_locale) != _LDP_ERROR) {
 		(void)strcpy(old, new);
+		xlocale_fill_name(__global_locale.components[category-1], new);
 		switch (category) {
 		case LC_CTYPE:
 			if (__global_locale.__numeric_fp_cvt == LC_NUMERIC_FP_SAME_LOCALE)
@@ -307,7 +305,7 @@ loadlocale(category)
 			break;
 		case LC_NUMERIC:
 			__global_locale.__numeric_fp_cvt = LC_NUMERIC_FP_UNINITIALIZED;
-			XL_RELEASE(__global_locale.__lc_numeric_loc);
+			xlocale_release(__global_locale.__lc_numeric_loc);
 			__global_locale.__lc_numeric_loc = NULL;
 			break;
 		}
@@ -318,8 +316,7 @@ loadlocale(category)
 }
 
 __private_extern__ const char *
-__get_locale_env(category)
-        int category;
+__get_locale_env(int category)
 {
         const char *env;
 

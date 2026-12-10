@@ -26,12 +26,15 @@
 #include <os/base.h>
 #include <os/availability.h>
 
+OS_ASSUME_PTR_ABI_SINGLE_BEGIN
 __BEGIN_DECLS
 
 #define OS_BOOT_MODE_FVUNLOCK "fvunlock"
 #define OS_BOOT_MODE_KCGEN "kcgen"
 #define OS_BOOT_MODE_DIAGNOSTICS "diagnostics"
 #define OS_BOOT_MODE_MIGRATION "migration"
+#define OS_BOOT_MODE_EACS "eacs"
+#define OS_BOOT_MODE_POST_UPGRADE "post-upgrade"
 
 /*!
  * @function os_boot_mode_query
@@ -48,8 +51,8 @@ __BEGIN_DECLS
  * - this is not guaranteed to succeed when called from boot tasks (we may not
  *   have figured out our boot mode yet)
  * - though the boot mode can in principle be an arbitrary string, this can
- *   currently only be used to query for the "fvunlock", "kcgen",  "diagnostics",
- *   and "migration" boot modes
+ *   currently only be used to query for the "fvunlock", "kcgen", "eacs",
+ *   "diagnostics", "post-upgrade", and "migration" boot modes.
  *
  * @result
  * true if the query succeeds, with boot_mode_out set to the boot mode string
@@ -59,8 +62,9 @@ __BEGIN_DECLS
 API_AVAILABLE(macosx(10.16)) API_UNAVAILABLE(ios, tvos, watchos, bridgeos)
 OS_EXPORT OS_WARN_RESULT
 bool
-os_boot_mode_query(const char **boot_mode_out);
+os_boot_mode_query(const char *__unsafe_indexable *boot_mode_out);
 
 __END_DECLS
+OS_ASSUME_PTR_ABI_SINGLE_END
 
 #endif // __OS_BOOT_MODE_H__

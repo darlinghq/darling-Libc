@@ -10,7 +10,8 @@ set(sys_sources
 	getgroups.c
 	gettimeofday.c
 	chmodx_np.c
-	_libc_fork_child.c
+	_libc_atfork.c
+	# Libc-1534.100.14 renamed _libc_fork_child.c to _libc_atfork.c
 	_libc_init.c
 	msgctl.c
 	openx_np.c

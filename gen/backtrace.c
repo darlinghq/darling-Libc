@@ -26,20 +26,30 @@
 #include <sys/uio.h>
 #include <errno.h>
 #include <mach-o/dyld_priv.h>
+#include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <uuid/uuid.h>
 #include "execinfo.h"
+#include "libc_private.h"
 
 extern void _thread_stack_pcs(vm_address_t *buffer, unsigned max,
 		unsigned *nb, unsigned skip, void *startfp);
 
+static backtrace_get_pcs_func_t backtrace_get_pcs_func = _thread_stack_pcs;
+
+void backtrace_set_pcs_func(backtrace_get_pcs_func_t func) {
+	backtrace_get_pcs_func = func ? func : _thread_stack_pcs;
+}
+
 int backtrace(void** buffer, int size) {
 	unsigned int num_frames;
-	_thread_stack_pcs((vm_address_t*)buffer, size, &num_frames, 1, NULL);
+	backtrace_get_pcs_func((vm_address_t*)buffer, size, &num_frames, 1, NULL);
 	while (num_frames >= 1 && buffer[num_frames-1] == NULL) num_frames -= 1;
 	return num_frames;
 }
+
 
 extern unsigned int _thread_stack_async_pcs(vm_address_t *buffer, unsigned max,
 		unsigned *nb, unsigned skip, void *startfp);
@@ -51,6 +61,8 @@ size_t backtrace_async(void** buffer, size_t size, uint32_t *task_id_ptr) {
 	if (task_id_ptr) *task_id_ptr = task_id;
 	return num_frames;
 }
+
+
 
 int
 backtrace_from_fp(void *startfp, void **buffer, int size)

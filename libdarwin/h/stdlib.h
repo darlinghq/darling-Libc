@@ -203,7 +203,7 @@ _os_strdup_known(const char *str)
 	(ptr); \
 })
 #else
-#define os_calloc(__size) __os_requires_experimental_libtrace
+#define os_calloc(__cnt, __size) __os_requires_experimental_libtrace
 #endif
 
 /*!
@@ -228,18 +228,19 @@ _os_strdup_known(const char *str)
  */
 #if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
 #define os_strdup(__str) ({ \
-	char *ptr = NULL; \
+	char *__unsafe_indexable ptr = NULL; \
 	const char *_str = (__str); \
 	if (__builtin_constant_p(__str) || !_dispatch_is_multithreaded()) { \
 		ptr = _os_strdup_known(_str); \
-		os_assert_malloc("known-constant allocation", ptr, strlen(_str)); \
+		os_assert_malloc("known-constant allocation", \
+				__unsafe_forge_single(char*, ptr), strlen(_str)); \
 	} else { \
 		ptr = _os_strdup_loop(_str); \
 	} \
 	(ptr); \
 })
 #else
-#define os_strdup(__size) __os_requires_experimental_libtrace
+#define os_strdup(__str) __os_requires_experimental_libtrace
 #endif
 
 /*!
@@ -256,7 +257,7 @@ _os_strdup_known(const char *str)
  * @result
  * The result of setting {@link _f} in {@link _bf}.
  */
-#define os_setflag(_bf, _f) (typeof(_bf))((_bf) & (_f))
+#define os_setflag(_bf, _f) (typeof(_bf))((_bf) | (_f))
 
 /*!
  * @function os_clrflag

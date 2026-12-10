@@ -40,9 +40,7 @@ __FBSDID("$FreeBSD: src/lib/libc/locale/tolower.c,v 1.13 2007/01/09 00:28:01 imp
 #include <runetype.h>
 
 __ct_rune_t
-___tolower_l(c, loc)
-	__ct_rune_t c;
-	locale_t loc;
+___tolower_l(__ct_rune_t c, locale_t loc)
 {
 	size_t lim;
 	_RuneRange *rr;
@@ -58,8 +56,8 @@ ___tolower_l(c, loc)
 	 * when compatibility for Panther and lower is no longer needed
 	 */
 	if (c < _CACHED_RUNES)
-		return loc->__lc_ctype->_CurrentRuneLocale.__maplower[c];
-	rr = &loc->__lc_ctype->_CurrentRuneLocale.__maplower_ext;
+		return XLOCALE_CTYPE(loc)->_CurrentRuneLocale->__maplower[c];
+	rr = &XLOCALE_CTYPE(loc)->_CurrentRuneLocale->__maplower_ext;
 	/* Binary search -- see bsearch.c for explanation. */
 	base = rr->__ranges;
 	for (lim = rr->__nranges; lim != 0; lim >>= 1) {
@@ -76,8 +74,7 @@ ___tolower_l(c, loc)
 }
 
 __ct_rune_t
-___tolower(c)
-	__ct_rune_t c;
+___tolower(__ct_rune_t c)
 {
 	return ___tolower_l(c, __current_locale());
 }

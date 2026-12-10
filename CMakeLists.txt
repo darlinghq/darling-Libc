@@ -37,6 +37,9 @@ include_directories(
 	"${CMAKE_CURRENT_SOURCE_DIR}/locale/FreeBSD"
 	"${CMAKE_CURRENT_SOURCE_DIR}/include/NetBSD"
 	"${CMAKE_CURRENT_SOURCE_DIR}/stdtime/FreeBSD"
+	# Apple builds with SRCROOT in the header search path; stdlib/FreeBSD/{abort,exit}.c
+	# include "stdio/FreeBSD/local.h" by that name and need the tree root here
+	"${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
 include_directories(BEFORE
@@ -51,7 +54,8 @@ set(libc_ppc_object_libs
 	libc-db libc-compat libc-compat_cancelable libc-emulated libc-gdtoa libc-gen libc-gen_cancelable
 	libc-gmon libc-os libc-uuid libc-util libc-string libc-stdtime libc-sys libc-stdlib
 	libc-stdlib_cancelable libc-stdio libc-secure libc-regex
-	libc-posix1e libc-nls libc-net libc-net_cancelable libc-locale libc-darwin)
+	libc-posix1e libc-nls libc-net libc-net_cancelable libc-locale libc-darwin
+	libc-stdlib_psort_r)
 # The legacy variants of the i386 slice (the pre-UNIX2003, pre-1050 and 32-bit inode names of Mac OS X 10.4 and
 # 10.5), which the ppc slice mirrors: they exist when the i386 slice is built
 if (TARGET_i386)
@@ -147,6 +151,8 @@ set(libc_fat_targets
 		libc-stdtime
 		libc-sys
 		libc-stdlib
+		libc-stdlib_psort_b
+		libc-stdlib_psort_r
 		libc-stdlib_extsn
 		libc-stdlib_cancelable
 		libc-stdio
@@ -210,6 +216,8 @@ add_circular(system_c FAT PPC
 	$<TARGET_OBJECTS:libc-stdtime>
 	$<TARGET_OBJECTS:libc-sys>
 	$<TARGET_OBJECTS:libc-stdlib>
+	$<TARGET_OBJECTS:libc-stdlib_psort_b>
+	$<TARGET_OBJECTS:libc-stdlib_psort_r>
 	$<TARGET_OBJECTS:libc-stdlib_extsn>
 	$<TARGET_OBJECTS:libc-stdlib_cancelable>
 	$<TARGET_OBJECTS:libc-stdio>

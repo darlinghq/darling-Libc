@@ -2,7 +2,7 @@
 
 ## Upstream URL
 
-https://github.com/apple-oss-distributions/Libc/tree/Libc-1439.141.1
+https://github.com/apple-oss-distributions/Libc/tree/Libc-1752.120.2
 
 ## Updating Source
 

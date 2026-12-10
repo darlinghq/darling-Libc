@@ -46,8 +46,12 @@
 #include <os/log.h>
 #include <os/log_private.h>
 #include <os/reason_private.h>
+
+// debug_private.c
+extern void
+_os_debug_log_error_offset(char *msg, uint64_t offset);
 #else
-#define _os_debug_log_error_str(...)
+#define _os_debug_log_error_offset(...)
 // placeholder to disable usage of dlfcn.h
 typedef struct dl_info {
 	void *dli_fbase;
@@ -59,9 +63,6 @@ typedef struct dl_info {
 #else
 #define os_set_crash_message(arg)
 #endif
-
-#define OSX_ASSUMES_LOG_REDIRECT_SECT_NAME "__osx_log_func"
-#define os_atomic_cmpxchg(p, o, n) __sync_bool_compare_and_swap((p), (o), (n))
 
 #if !TARGET_OS_DRIVERKIT
 static const char *
@@ -87,7 +88,7 @@ _os_get_build(char *build, size_t sz)
 	if (r == 0 && sz == 1) {
 		(void)strlcpy(build, "99Z999", oldsz);
 	}
-#if TARGET_IPHONE_SIMULATOR
+#if TARGET_OS_SIMULATOR
         char *simVersion = getenv("SIMULATOR_RUNTIME_BUILD_VERSION");
         if (simVersion) {
             strlcat(build, " ", oldsz);
@@ -162,17 +163,9 @@ _os_find_log_redirect_func(os_mach_header *hdr)
 	os_redirect_t result = NULL;
 
 #if !TARGET_OS_DRIVERKIT
-	char name[128];
 	unsigned long size = 0;
 	uint8_t *data = getsectiondata(hdr, OS_ASSUMES_REDIRECT_SEG, OS_ASSUMES_REDIRECT_SECT, &size);
-	if (!data) {
-		data = getsectiondata(hdr, "__TEXT", OSX_ASSUMES_LOG_REDIRECT_SECT_NAME, &size);
-
-		if (data && size < sizeof(name) - 2) {
-			(void)strlcpy(name, (const char *)data, size + 1);
-			result = dlsym(RTLD_DEFAULT, name);
-		}
-	} else if (size == sizeof(struct _os_redirect_assumes_s)) {
+	if (data && size >= sizeof(struct _os_redirect_assumes_s)) {
 		struct _os_redirect_assumes_s *redirect = (struct _os_redirect_assumes_s *)data;
 		result = redirect->redirect;
 	}
@@ -196,7 +189,7 @@ _os_log_redirect(void *hdr, const char *msg)
 
 __attribute__((always_inline))
 static void
-_os_construct_message(uint64_t code, _SIMPLE_STRING asl_message, Dl_info *info, char *buff, size_t sz)
+_os_construct_message(uint64_t code, Dl_info *info, char *buff, size_t sz)
 {
 	const char *image_name = "unknown";
 	uintptr_t offset = 0;
@@ -228,12 +221,6 @@ _os_construct_message(uint64_t code, _SIMPLE_STRING asl_message, Dl_info *info, 
 	_os_get_build(build, bsz);
 
 	(void)snprintf(buff, sz, "assertion failed: %s: %s + %lu [%s]: %s", build, image_name, offset, uuid_str, result);
-
-	_simple_asl_msg_set(asl_message, "com.apple.message.domain", "com.apple.assumes.failure");
-	_simple_asl_msg_set(asl_message, "com.apple.message.signature", sig);
-	_simple_asl_msg_set(asl_message, "com.apple.message.signature2", result);
-	_simple_asl_msg_set(asl_message, "com.apple.message.signature3", image_name);
-	_simple_asl_msg_set(asl_message, "com.apple.message.summarize", "YES");
 }
 
 #pragma mark Internal Implementations
@@ -242,12 +229,10 @@ os_crash_callback_t _os_crash_callback = NULL;
 
 __attribute__((always_inline))
 static inline void
-_os_crash_impl(const char *message) {
+_os_crash_impl(const char *message)
+{
 	os_set_crash_message(message);
 #if !TARGET_OS_DRIVERKIT
-	if (!_os_crash_callback) {
-		_os_crash_callback = dlsym(RTLD_MAIN_ONLY, "os_crash_function");
-	}
 	if (_os_crash_callback) {
 		_os_crash_callback(message);
 	}
@@ -266,19 +251,51 @@ _os_crash_fmt_impl(os_log_pack_t pack, size_t pack_size)
 	const char *message = pack->olp_format;
 	_os_crash_impl(message);
 
+#ifdef DARLING
+	/*
+	 * Darling: libsystem_c is not linked with libsystem_trace, and dyld, which
+	 * links a static copy of this file, has no dlopen(): look the composer up
+	 * at run time, as Libc-1534.100.14 and earlier did.
+	 */
 	char *(*_os_log_pack_send_and_compose)(os_log_pack_t, os_log_t,
-			os_log_type_t, char *, size_t) = NULL;
-	_os_log_pack_send_and_compose = dlsym(RTLD_DEFAULT, "os_log_pack_send_and_compose");
+			os_log_type_t, char *, size_t) =
+			dlsym(RTLD_DEFAULT, "os_log_pack_send_and_compose");
 	if (!_os_log_pack_send_and_compose) return false;
 
-	os_log_t __os_log_default = NULL;
-	__os_log_default = dlsym(RTLD_DEFAULT, "_os_log_default");
+	os_log_t __os_log_default = dlsym(RTLD_DEFAULT, "_os_log_default");
 	if (!__os_log_default) return false;
 
 	char *composed = _os_log_pack_send_and_compose(pack, __os_log_default,
 			OS_LOG_TYPE_ERROR, NULL, 0);
+#else
+	/*
+	 * If libtrace has been initialized then we can call it
+	 */
+	if (dlopen("libsystem_trace.dylib", RTLD_NOLOAD | RTLD_LAZY) == NULL) {
+		return false;
+	}
+
+	extern char *os_log_pack_send_and_compose(os_log_pack_t, os_log_t, os_log_type_t, char *, size_t);
+
+	char *composed = os_log_pack_send_and_compose(pack, OS_LOG_DEFAULT,
+			OS_LOG_TYPE_ERROR, NULL, 0);
+#endif
 
 	abort_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT, pack, pack_size, composed, 0);
+}
+
+void
+_os_crash_msg(const char *fmt, char *msg)
+{
+	/*
+	 * We put just the format string into the CrashReporter buffer so that we
+	 * can get at least that on customer builds.
+	 */
+	if (fmt) {
+		_os_crash_impl(fmt);
+	}
+	abort_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT,
+			NULL, 0, msg, 0);
 }
 #endif
 
@@ -288,18 +305,10 @@ _os_assumes_log_impl(uint64_t code)
 {
 	char message[256] = "";
 
-	_SIMPLE_STRING asl_message = _simple_asl_msg_new();
-	if (asl_message) {
-		Dl_info info;
-		_os_construct_message(code, asl_message, &info, message, sizeof(message));
-		if (!_os_log_redirect(info.dli_fbase, message)) {
-			_os_debug_log_error_str(message);
-			_simple_asl_msg_set(asl_message, "Level", "Error");
-			_simple_asl_msg_set(asl_message, "Message", "");
-			_simple_asl_send(asl_message);
-		}
-
-		_simple_sfree(asl_message);
+	Dl_info info;
+	_os_construct_message(code, &info, message, sizeof(message));
+	if (!_os_log_redirect(info.dli_fbase, message)) {
+		_os_debug_log_error_offset(message, (uint64_t)(uintptr_t)__builtin_return_address(0));
 	}
 
 	if (_os_abort_on_assumes()) {
@@ -313,21 +322,14 @@ _os_assert_log_impl(uint64_t code)
 {
 	char *result = NULL;
 
-	_SIMPLE_STRING asl_message = _simple_asl_msg_new();
-	if (asl_message) {
-		Dl_info info;
-		char message[256];
-		_os_construct_message(code, asl_message, &info, message, sizeof(message));
-		if (!_os_log_redirect(info.dli_fbase, message)) {
-			_os_debug_log_error_str(message);
-			_simple_asl_msg_set(asl_message, "Level", "Error");
-			_simple_asl_msg_set(asl_message, "Message", "");
-			_simple_asl_send(asl_message);
-		}
-
-		_simple_sfree(asl_message);
-		result = strdup(message);
+	Dl_info info;
+	char message[256];
+	_os_construct_message(code, &info, message, sizeof(message));
+	if (!_os_log_redirect(info.dli_fbase, message)) {
+		_os_debug_log_error_offset(message, (uint64_t)(uintptr_t)__builtin_return_address(0));
 	}
+
+	result = strdup(message);
 
 	return result;
 }
@@ -338,14 +340,12 @@ _os_assumes_log_ctx_impl(os_log_callout_t callout, void *ctx, uint64_t code)
 {
 	char message[256] = "";
 
-	_SIMPLE_STRING asl_message = _simple_asl_msg_new();
-	if (asl_message) {
-		Dl_info info;
-		_os_construct_message(code, asl_message, &info, message, sizeof(message));
+	Dl_info info;
+	_os_construct_message(code, &info, message, sizeof(message));
 
-		(void)callout(asl_message, ctx, message);
-		_simple_sfree(asl_message);
-	}
+	_SIMPLE_STRING dummy_asl_message = _simple_asl_msg_new();
+	(void)callout(dummy_asl_message, ctx, message);
+	_simple_sfree(dummy_asl_message);
 
 	if (_os_abort_on_assumes()) {
 		os_crash(message);
@@ -357,17 +357,16 @@ static inline char *
 _os_assert_log_ctx_impl(os_log_callout_t callout, void *ctx, uint64_t code)
 {
 	char *result = NULL;
+	char message[256] = "";
 
-	_SIMPLE_STRING asl_message = _simple_asl_msg_new();
-	if (asl_message) {
-		Dl_info info;
-		char message[256];
-		_os_construct_message(code, asl_message, &info, message, sizeof(message));
+	Dl_info info;
+	_os_construct_message(code, &info, message, sizeof(message));
 
-		(void)callout(asl_message, ctx, message);
-		_simple_sfree(asl_message);
-		result = strdup(message);
-	}
+	_SIMPLE_STRING dummy_asl_message = _simple_asl_msg_new();
+	(void)callout(dummy_asl_message, ctx, message);
+	_simple_sfree(dummy_asl_message);
+
+	result = strdup(message);
 	return result;
 }
 
@@ -381,16 +380,6 @@ void _os_crash(const char *message)
 void _os_crash_fmt(os_log_pack_t pack, size_t pack_size)
 {
 	_os_crash_fmt_impl(pack, pack_size);
-}
-
-void
-_os_crash_msg(const char *fmt, char *msg)
-{
-	if (fmt) {
-		_os_crash_impl(fmt);
-	}
-	abort_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT,
-			NULL, 0, msg, 0);
 }
 #endif
 

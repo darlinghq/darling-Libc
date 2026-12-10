@@ -9,6 +9,9 @@ set(stdlib_sources
 	grantpt.c
 	l64a.c
 	qsort_b.c
+	# Libc-1534.100.14: the text -> float conversions (strtod, strtof, strtold and the _l
+	# variants) come from the ffpp implementation instead of gdtoa's strto*.c
+	strtofp.c
 )
 
 set(stdlib_sources ${stdlib_sources}
@@ -41,8 +44,6 @@ set(stdlib_sources ${stdlib_sources}
 	FreeBSD/lsearch.c
 	FreeBSD/merge_b.c
 	FreeBSD/merge.c
-	FreeBSD/psort_b.c
-	FreeBSD/psort_r.c
 	FreeBSD/psort.c
 	FreeBSD/putenv.c
 	FreeBSD/qsort_r.c
@@ -50,6 +51,8 @@ set(stdlib_sources ${stdlib_sources}
 	FreeBSD/radixsort.c
 	FreeBSD/rand.c
 	FreeBSD/random.c
+	# Apple moved reallocf out of Libc with Libc-1669.60.4, but Darling's libmalloc
+	# (src/external/libmalloc/src/malloc.c) calls reallocf, so the file stays and is built
 	FreeBSD/reallocf.c
 	FreeBSD/realpath.c
 	FreeBSD/remque.c
@@ -80,17 +83,27 @@ set(stdlib_sources ${stdlib_sources}
 	NetBSD/strfmon.c
 )
 
-SET_SOURCE_FILES_PROPERTIES(FreeBSD/psort_b.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DI_AM_PSORT_B")
-SET_SOURCE_FILES_PROPERTIES(FreeBSD/psort_r.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DI_AM_PSORT_R")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/system.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_SYSTEM")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/getopt.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_GETOPT")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/realpath.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_REALPATH")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/setenv.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_SETENV -DLIBC_ALIAS_UNSETENV")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/putenv.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_PUTENV")
 
-# The ppc slice has no Blocks
-set(PPC_OBJECT_EXCLUDE_libc-stdlib qsort_b.c FreeBSD/heapsort_b.c FreeBSD/merge_b.c FreeBSD/psort_b.c)
+# The ppc slice has no Blocks, and its text -> float conversions come from gdtoa
+# (strtofp.c has no long double for the pair of doubles of 32-bit PowerPC)
+set(PPC_OBJECT_EXCLUDE_libc-stdlib qsort_b.c FreeBSD/heapsort_b.c FreeBSD/merge_b.c strtofp.c)
 add_darling_object_library(libc-stdlib ${stdlib_sources})
+
+# Libc-1669.60.4 merged psort_b.c and psort_r.c into psort.c, which the I_AM_PSORT_B and
+# I_AM_PSORT_R defines select: the CMake build compiles psort.c once more for each of them.
+add_library(libc-stdlib_psort_b OBJECT FreeBSD/psort.c)
+SET_TARGET_PROPERTIES(libc-stdlib_psort_b PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DI_AM_PSORT_B")
+add_library(libc-stdlib_psort_r OBJECT FreeBSD/psort.c)
+SET_TARGET_PROPERTIES(libc-stdlib_psort_r PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DI_AM_PSORT_R")
+if (DARLING_PPC)
+	# no Blocks in the ppc slice: psort_b is not built for it at all, psort_r is
+	darling_ppc_object_library(libc-stdlib_psort_r)
+endif ()
 
 # Cancelable variant
 set(stdlib-cancelable_sources FreeBSD/system.c)

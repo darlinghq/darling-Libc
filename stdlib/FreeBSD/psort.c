@@ -47,6 +47,8 @@ __FBSDID("$FreeBSD: src/lib/libc/stdlib/qsort.c,v 1.15 2008/01/14 09:21:34 das E
 #define __APPLE_API_PRIVATE
 #include <machine/cpu_capabilities.h>
 
+#include "libc_private.h" // for LIBC_ABORT
+
 #ifdef I_AM_PSORT_R
 typedef int		 cmp_t(void *, const void *, const void *);
 #else
@@ -154,9 +156,7 @@ returnargs(struct shared *shared, union args *args)
 	es % sizeof(long) ? 2 : es == sizeof(long)? 0 : 1;
 
 static inline void
-swapfunc(a, b, n, swaptype)
-	char *a, *b;
-	int n, swaptype;
+swapfunc(char *a, char *b, int n, int swaptype)
 {
 	if(swaptype <= 1)
 		swapcode(long, a, b, n)

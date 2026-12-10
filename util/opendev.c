@@ -1,3 +1,5 @@
+/*     $OpenBSD: opendev.c,v 1.7 2002/06/09 22:18:43 fgsch Exp $       */
+
 /*
  * Copyright (c) 2000, Todd C. Miller.  All rights reserved.
  * Copyright (c) 1996, Jason Downs.  All rights reserved.
@@ -48,11 +50,7 @@ static char *namebuf = NULL;
 static void opendev_namebuf_init(void);
 
 int
-opendev(path, oflags, dflags, realpath)
-	char *path;
-	int oflags;
-	int dflags;
-	char **realpath;
+opendev(char *path, int oflags, int dflags, char **realpath)
 {
 	int fd;
 	char *slash, *prefix;

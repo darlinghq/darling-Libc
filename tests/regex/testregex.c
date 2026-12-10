@@ -1092,7 +1092,7 @@ extract(int* tabs, char* spec, char* re, char* s, char* ans, char* msg, char* ac
 			if ((test & TEST_VERIFY) && !(test & (TEST_ACTUAL|TEST_BASELINE|TEST_FAIL|TEST_PASS|TEST_SUMMARY)))
 			{
 				if (msg && strcmp(msg, "EXPECTED"))
-					printf("NOTE\t%s\n", msg);
+					printf("NOTE\t%s:%d: %s\n", state.file, state.lineno, msg);
 				return skip;
 			}
 			test &= ~(TEST_PASS|TEST_QUERY);
@@ -1238,6 +1238,7 @@ main(int argc, char** argv)
 	int		locale;
 	int		subunitlen;
 	int		testno;
+	int		errors = 0;
 	unsigned long	level;
 	unsigned long	skip;
 	char*		p;
@@ -2319,11 +2320,12 @@ main(int argc, char** argv)
 		}
 		if (fp != stdin)
 			fclose(fp);
+		errors += state.errors;
 	}
 	if (getenv("MallocStackLogging") != NULL)
 	{
 		printf("pid=%d\n", (int)getpid());
 		pause();
 	}
-	return 0;
+	return errors == 0 ? 0 : 1;
 }

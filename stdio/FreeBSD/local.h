@@ -77,8 +77,17 @@ extern int	__swrite(void *, char const *, int);
 extern fpos_t	__sseek(void *, fpos_t, int);
 extern int	__sclose(void *);
 extern void	__sinit(void);
+#if __has_feature(ptrauth_calls)
+#define CLEANUP_PTRAUTH __ptrauth(ptrauth_key_process_dependent_code, true, ptrauth_string_discriminator("libc.cleanup"))
+#else
+#define CLEANUP_PTRAUTH
+#endif
 extern void	_cleanup(void);
-extern void	(*__cleanup)(void);
+#ifdef __APPLE__
+extern int	__cleanup;
+#else
+extern void    (* CLEANUP_PTRAUTH __cleanup)(void);
+#endif // __APPLE__
 extern void	__smakebuf(FILE *);
 extern int	__swhatbuf(FILE *, size_t *, int *);
 extern int	_fwalk(int (*)(FILE *));
@@ -101,8 +110,13 @@ extern pthread_once_t	__sdidinit;
 struct __sFILEX {
 	unsigned char	*up;	/* saved _p when _p is doing ungetc data */
 	pthread_mutex_t	fl_mutex;	/* used for MT-safety */
-	int		orientation:2;	/* orientation for fwide() */
-	int		counted:1;	/* stream counted against STREAM_MAX */
+	int		orientation:3;	/* orientation for fwide() */
+#ifdef DARLING
+	/* u_int is not declared under the _POSIX_C_SOURCE of some variants of the ppc slice */
+	unsigned int	counted:1;	/* stream counted against STREAM_MAX */
+#else
+	u_int		counted:1;	/* stream counted against STREAM_MAX */
+#endif
 	mbstate_t	mbstate;	/* multibyte conversion state */
 };
 

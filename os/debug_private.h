@@ -28,6 +28,9 @@
 
 #include <os/base_private.h>
 #include <stdarg.h>
+#include <stdbool.h>
+
+OS_ASSUME_PTR_ABI_SINGLE_BEGIN
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_FORMAT_PRINTF(1, 2) OS_COLD
@@ -70,10 +73,15 @@ _os_debug_log(const char *msg, ...);
 # pragma mark -
 # pragma mark Private To Libc
 
+// weak symbol that main binaries can override with os_debug_log_redirect()
+extern bool _os_debug_log_redirect_func(const char *);
+
 // str must be modifiable (non-const)!
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_COLD
 extern void
-_os_debug_log_error_str(char *str);
+_os_debug_log_error_str(char *__unsafe_indexable str);
+
+OS_ASSUME_PTR_ABI_SINGLE_END
 
 #endif /* __OS_DEBUG_LOG_H__ */

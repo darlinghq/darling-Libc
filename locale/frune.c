@@ -42,21 +42,23 @@ __FBSDID("$FreeBSD: src/lib/libc/locale/frune.c,v 1.3 2002/09/18 06:19:12 tjr Ex
 
 #include "xlocale_private.h"
 
+#include <ctype.h>
 #include <limits.h>
 #include <rune.h>
 #include <stddef.h>
 #include <stdio.h>
+#include "mblocal.h"
 #include "runedepreciated.h"
 
 long
-fgetrune(fp)
-	FILE *fp;
+fgetrune(FILE *fp)
 {
 	rune_t  r;
 	int c, len;
 	char buf[MB_LEN_MAX];
 	char const *result;
-	__darwin_rune_t invalid_rune = __current_locale()->__lc_ctype->_CurrentRuneLocale.__invalid_rune;
+	__darwin_rune_t invalid_rune =
+	    __current_lc_ctype->_CurrentRuneLocale->__invalid_rune;
 	static int warn_depreciated = 1;
 
 	if (warn_depreciated) {
@@ -83,9 +85,7 @@ fgetrune(fp)
 }
 
 int
-fungetrune(r, fp)
-	rune_t r;
-	FILE* fp;
+fungetrune(rune_t r, FILE *fp)
 {
 	int len;
 	char buf[MB_LEN_MAX];
@@ -104,9 +104,7 @@ fungetrune(r, fp)
 }
 
 int
-fputrune(r, fp)
-	rune_t r;
-	FILE *fp;
+fputrune(rune_t r, FILE *fp)
 {
 	int i, len;
 	char buf[MB_LEN_MAX];

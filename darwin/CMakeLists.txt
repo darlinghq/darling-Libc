@@ -7,6 +7,7 @@ set(darwin_sources
 	compatibility_hacks.c
 	forceLibcToBuild.c
 	kvm.c
+	libc_hooks.c
 	subsystem.c
 )
 

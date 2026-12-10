@@ -21,24 +21,20 @@
  * @APPLE_LICENSE_HEADER_END@
  */
 
-/*
- * Async unwinding is from Apple Libc-1534.100.14, gen/thread_stack_pcs.c.
- * Libc-1698.100.8 additionally requires _dyld_stack_range, which this dyld
- * does not provide; VibeDarling/darling-Libc still has the older OS walker.
- * Keep libpthread's upstream frame-tag stripping paired with this walker.
- */
-
 /*	Bertrand from vmutils -> CF -> System */
 
 #include <pthread.h>
 #include <mach/mach.h>
 #include <mach/vm_statistics.h>
+#include <mach-o/dyld_priv.h>
 #include <stdlib.h>
 #include <pthread/private.h>
 #include <pthread/stack_np.h>
 #include "stack_logging.h"
 
-#define	INSTACK(a)	((a) >= stackbot && (a) <= stacktop)
+// maps regular stack to id=1 and dyld stack to id=2
+#define	STACKID(a)	(((a) >= stackbot && (a) <= stacktop) ? 1 : 2)
+#define	INSTACK(a)	(((a) >= stackbot && (a) <= stacktop) || (((a) != NULL) && (a) >= dyldstackbot && (a) <= dyldstacktop))
 #if defined(__x86_64__)
 #define	ISALIGNED(a)	((((uintptr_t)(a)) & 0xf) == 0)
 #elif defined(__i386__)
@@ -48,6 +44,10 @@
 #elif defined(__ppc__) || defined(__ppc64__)
 #define	ISALIGNED(a)	((((uintptr_t)(a)) & 0xf) == 0)
 #endif
+
+// If we're outside of the pthread stack, assume any frame larger than 1MB is a
+// bogus pointer and stop walking the stack
+#define MAX_ALT_FRAME_SIZE 0x100000
 
 // The Swift async ABI is not implemented on 32bit architectures.
 #if __LP64__ || __ARM64_ARCH_8_32__
@@ -138,32 +138,81 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 		unsigned skip, void *startfp, bool allow_async)
 {
 	void *frame, *next;
-	pthread_t self;
-	void *stacktop;
-	void *stackbot;
+	pthread_t self = pthread_self();
+	void *stacktop = pthread_get_stackaddr_np(self);
+	void *stackbot = stacktop - pthread_get_stacksize_np(self);
+	const void *dyldstacktop = NULL;
+	const void *dyldstackbot = NULL;
 	unsigned int has_extended_frame = 0;
 
-	// Callers (Foundation's call stack methods among them) may pass no count, no buffer or no room: nothing to gather
 	if (nb == NULL)
 		return 0;
 	*nb = 0;
 	if (buffer == NULL || max == 0)
 		return 0;
 
-	self = pthread_self();
-	stacktop = pthread_get_stackaddr_np(self);
-	stackbot = stacktop - pthread_get_stacksize_np(self);
-
 	// Rely on the fact that our caller has an empty stackframe (no local vars)
 	// to determine the minimum size of a stackframe (frame ptr & return addr)
 	frame = __builtin_frame_address(0);
 	next = (void*)pthread_stack_frame_decode_np((uintptr_t)frame, NULL);
 
+	_dyld_stack_range(&dyldstackbot, &dyldstacktop);
+
+	if (!ISALIGNED(frame)) {
+		return 0;
+	} else if (!INSTACK(frame)) {
+		// Allow calls to thread_stack_pcs from one non-default stack to work
+		// around rdar://114874436
+		if (startfp || allow_async) {
+			return 0;
+		}
+		// Need to not decrement skip in the condition to avoid breaking to the
+		// rest of the function with an underflowed skip value
+		while (skip) {
+			skip--;
+			const ptrdiff_t diff = (ptrdiff_t)next - (ptrdiff_t)frame;
+			if (!ISALIGNED(next) || (!INSTACK(next) &&
+					(diff <= 0 || diff >= MAX_ALT_FRAME_SIZE))) {
+				return 0;
+			}
+			frame = next;
+			next = (void*)pthread_stack_frame_decode_np((uintptr_t)frame, NULL);
+			if (INSTACK(frame)) {
+				goto pthread_stacktrace;
+			}
+		}
+		while (max--) {
+			uintptr_t retaddr;
+#if __LP64__ || __ARM64_ARCH_8_32__
+			if (__is_async_frame((uintptr_t)frame)) {
+				has_extended_frame = 1;
+			}
+#endif
+			next = (void*)pthread_stack_frame_decode_np((uintptr_t)frame, &retaddr);
+			buffer[*nb] = retaddr;
+			(*nb)++;
+			const ptrdiff_t diff = (ptrdiff_t)next - (ptrdiff_t)frame;
+			if (!ISALIGNED(next) || (!INSTACK(next) &&
+					(diff <= 0 || diff >= MAX_ALT_FRAME_SIZE))) {
+				return has_extended_frame;
+			}
+			frame = next;
+			if (INSTACK(next)) {
+				break;
+			}
+		}
+		// We get to here either by jumping back to the pthread stack or by
+		// enumerating `max` frames in the non-default stack. In the latter
+		// case, we're now done
+		if (max + 1 == 0) {
+			return has_extended_frame;
+		}
+	}
+pthread_stacktrace:
+
 	/* make sure return address is never out of bounds */
 	stacktop -= (next - frame);
 
-	if(!INSTACK(frame) || !ISALIGNED(frame))
-		return 0;
 	while (startfp || skip--) {
 		if (startfp && startfp < next) break;
 		if(!INSTACK(next) || !ISALIGNED(next) || next <= frame)
@@ -188,7 +237,7 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 		next = (void*)pthread_stack_frame_decode_np((uintptr_t)frame, &retaddr);
 		buffer[*nb] = retaddr;
 		(*nb)++;
-		if(!INSTACK(next) || !ISALIGNED(next) || next <= frame)
+		if(!INSTACK(next) || !ISALIGNED(next) || ((next <= frame) && (STACKID(next) == STACKID(frame))))
 			return has_extended_frame;
 		frame = next;
 	}

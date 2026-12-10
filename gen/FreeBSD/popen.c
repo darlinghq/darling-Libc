@@ -57,6 +57,7 @@ __FBSDID("$FreeBSD: src/lib/libc/gen/popen.c,v 1.21 2009/05/27 19:28:04 ed Exp $
 #include <spawn.h>
 #include "un-namespace.h"
 #include "libc_private.h"
+#include "libc_hooks_impl.h"
 
 #include <crt_externs.h>
 #define environ (*_NSGetEnviron())
@@ -92,8 +93,7 @@ extern pthread_mutex_t pidlist_mutex;
 #define	THREAD_UNLOCK()	if (__isthreaded) _pthread_mutex_unlock(&pidlist_mutex)
 
 FILE *
-popen(command, type)
-	const char *command, *type;
+popen(const char *command, const char *type)
 {
 	struct pid *cur;
 	FILE *iop;
@@ -102,6 +102,9 @@ popen(command, type)
 	struct pid *p;
 	posix_spawn_file_actions_t file_actions;
 	int err;
+
+	libc_hooks_will_read_cstring(command);
+	libc_hooks_will_read_cstring(type);
 
 	if (type == NULL) {
 		errno = EINVAL;
@@ -173,6 +176,13 @@ popen(command, type)
 		}
 		(void)posix_spawn_file_actions_addclose(&file_actions, pdes[1]);
 	}
+
+	/*
+	 * rdar://problem/103144366 - it's possibly to race a concurrent
+	 * pclose() against posix_spawn() here, such that we end up getting a
+	 * spurious EBADF.
+	 */
+	THREAD_LOCK();
 	SLIST_FOREACH(p, &pidlist, next)
 		(void)posix_spawn_file_actions_addclose(&file_actions, p->fd);
 
@@ -182,6 +192,7 @@ popen(command, type)
 	argv[3] = NULL;
 
 	err = posix_spawn(&pid, _PATH_BSHELL, &file_actions, NULL, argv, environ);
+	THREAD_UNLOCK();
 	posix_spawn_file_actions_destroy(&file_actions);
 
 	if (err == ENOMEM || err == EAGAIN) { /* as if fork failed */
@@ -219,12 +230,13 @@ popen(command, type)
  *	if already `pclosed', or waitpid returns an error.
  */
 int
-pclose(iop)
-	FILE *iop;
+pclose(FILE *iop)
 {
 	struct pid *cur, *last = NULL;
 	int pstat;
 	pid_t pid;
+
+	libc_hooks_will_read(iop, sizeof(*iop));
 
 	/*
 	 * Find the appropriate file pointer and remove it from the list.

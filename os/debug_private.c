@@ -37,6 +37,11 @@
 #include <syslog.h>
 #include <sys/time.h>
 #include <unistd.h>
+#if !TARGET_OS_SIMULATOR && !defined(DARLING) // Darling: no libplatform os/log_simple_private.h
+#include <os/log_simple_private.h>
+#endif
+
+#include <ptrauth.h>
 
 struct os_debug_log_globals_s {
 	uint64_t start;
@@ -90,15 +95,30 @@ _os_debug_log_open_file(const char *suggestion)
 	return -1;
 }
 
+__attribute__((weak))
+bool
+_os_debug_log_redirect_func(const char *message)
+{
+	return false;
+}
+
+extern char __text_start __asm__("section$start$__TEXT$__text");
+extern char __text_end __asm__("section$end$__TEXT$__text");
+
 static
 void
 _os_debug_log_init(void *globals)
 {
 	struct os_debug_log_globals_s *g = globals;
+	os_redirect_t redirect = &_os_debug_log_redirect_func;
+	char *addr = (char *)ptrauth_strip(redirect, ptrauth_key_function_pointer);
 
 	g->errors_only = false;
 
-	g->redirect = dlsym(RTLD_MAIN_ONLY, "_os_debug_log_redirect_func");
+	/* check if our weak _os_debug_log_redirect_func was overriden */
+	if (addr < &__text_start || &__text_end <= addr) {
+		g->redirect = redirect;
+	}
 
 	// This is a bit of a hack. LIBDISPATCH_LOG is part of dispatch's API.
 	// But now all dispatch logging goes through os_debug_log. So we have to
@@ -230,7 +250,7 @@ _os_debug_log_write_error(void)
 
 static inline
 void
-_os_debug_log_write(int level, char *str)
+_os_debug_log_write(int level, char *str, uint64_t offset)
 {
 	int fd = os_debug_log_globals()->logfd;
 	os_redirect_t rdr = os_debug_log_globals()->redirect;
@@ -247,7 +267,14 @@ _os_debug_log_write(int level, char *str)
 			// Don't return, fall out to syslog().
 		}
 	}
+#if TARGET_OS_SIMULATOR || defined(DARLING)
+	// Old hosts don't have libplatform support for os_log_simple, so we need
+	// to use legacy shims on simulator (and Darling, which has no libplatform)
 	_simple_asl_log(level, "com.apple.os_debug_log", str);
+#else // TARGET_OS_SIMULATOR
+	_os_log_simple_offset(os_log_simple_type_from_asl(level),
+			"com.apple.os_debug_log", offset, str);
+#endif // TARGET_OS_SIMULATOR
 }
 
 static __attribute__((always_inline))
@@ -283,14 +310,20 @@ _os_debug_logv(int level, const char *msg, va_list ap)
 		}
 	}
 
-	_os_debug_log_write(level, buf);
+	_os_debug_log_write(level, buf, (uint64_t)(uintptr_t)__builtin_return_address(0));
 	free(freebuf);
 }
 
 void
 _os_debug_log_error_str(char *msg)
 {
-	_os_debug_log_write(LOG_ERR, msg);
+	_os_debug_log_write(LOG_ERR, msg, (uint64_t)(uintptr_t)__builtin_return_address(0));
+}
+
+void
+_os_debug_log_error_offset(char *msg, uint64_t offset)
+{
+	_os_debug_log_write(LOG_ERR, msg, offset);
 }
 
 OS_FORMAT_PRINTF(1, 2)

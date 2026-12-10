@@ -180,7 +180,7 @@ __vfwscanf(FILE * __restrict fp, locale_t loc, const wchar_t * __restrict fmt,
 		if (iswspace_l(c, loc)) {
 			while ((c = __fgetwc(fp, loc)) != WEOF &&
 			    iswspace_l(c, loc))
-				;
+				nread++;
 			if (c != WEOF)
 				__ungetwc(c, fp, loc);
 			continue;
@@ -509,6 +509,8 @@ literal:
 				}
 				if (wi != WEOF)
 					__ungetwc(wi, fp, loc);
+				else if (wi == WEOF && nassigned == 0)
+					goto eof_failure;
 				if (n == 0)
 					goto match_failure;
 				if (!(flags & SUPPRESS)) {
@@ -756,6 +758,8 @@ input_failure:
 	return (nassigned ? nassigned : EOF);
 match_failure:
 	return (nassigned);
+eof_failure:
+	return EOF;
 }
 
 #ifndef NO_FLOATING_POINT
