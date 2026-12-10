@@ -111,7 +111,12 @@ struct __sFILEX {
 	unsigned char	*up;	/* saved _p when _p is doing ungetc data */
 	pthread_mutex_t	fl_mutex;	/* used for MT-safety */
 	int		orientation:3;	/* orientation for fwide() */
+#ifdef DARLING
+	/* u_int is not declared under the _POSIX_C_SOURCE of some variants of the ppc slice */
+	unsigned int	counted:1;	/* stream counted against STREAM_MAX */
+#else
 	u_int		counted:1;	/* stream counted against STREAM_MAX */
+#endif
 	mbstate_t	mbstate;	/* multibyte conversion state */
 };
 
