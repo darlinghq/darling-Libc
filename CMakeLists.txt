@@ -37,6 +37,9 @@ include_directories(
 	"${CMAKE_CURRENT_SOURCE_DIR}/locale/FreeBSD"
 	"${CMAKE_CURRENT_SOURCE_DIR}/include/NetBSD"
 	"${CMAKE_CURRENT_SOURCE_DIR}/stdtime/FreeBSD"
+	# Apple builds with SRCROOT in the header search path; stdlib/FreeBSD/{abort,exit}.c
+	# include "stdio/FreeBSD/local.h" by that name and need the tree root here
+	"${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
 include_directories(BEFORE

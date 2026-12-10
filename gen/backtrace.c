@@ -43,25 +43,19 @@ int backtrace(void** buffer, int size) {
 	return num_frames;
 }
 
-/*
- * Outside a Swift async context backtrace_async() returns what backtrace() returns and sets the task identifier to 0, as the
- * header documents. libsystem has no view of the Swift concurrency runtime, so inside an async function the trace stops at the
- * async function's own frames: it is still a valid trace, only without the continuation frames, and the task identifier is 0.
- */
-size_t
-backtrace_async(void** buffer, size_t length, uint32_t *task_id)
-{
+
+extern unsigned int _thread_stack_async_pcs(vm_address_t *buffer, unsigned max,
+		unsigned *nb, unsigned skip, void *startfp);
+
+size_t backtrace_async(void** buffer, size_t size, uint32_t *task_id_ptr) {
 	unsigned int num_frames;
-	if (task_id != NULL) {
-		*task_id = 0;
-	}
-	if (length > UINT_MAX) {
-		length = UINT_MAX;
-	}
-	_thread_stack_pcs((vm_address_t*)buffer, (unsigned)length, &num_frames, 1, NULL);
+	uint32_t task_id = _thread_stack_async_pcs((vm_address_t*)buffer, size, &num_frames, 1, NULL);
 	while (num_frames >= 1 && buffer[num_frames-1] == NULL) num_frames -= 1;
+	if (task_id_ptr) *task_id_ptr = task_id;
 	return num_frames;
 }
+
+
 
 int
 backtrace_from_fp(void *startfp, void **buffer, int size)
