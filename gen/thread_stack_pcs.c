@@ -138,7 +138,6 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 		unsigned skip, void *startfp, bool allow_async)
 {
 	void *frame, *next;
-
 	pthread_t self = pthread_self();
 	void *stacktop = pthread_get_stackaddr_np(self);
 	void *stackbot = stacktop - pthread_get_stacksize_np(self);
@@ -151,10 +150,6 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 	*nb = 0;
 	if (buffer == NULL || max == 0)
 		return 0;
-
-	self = pthread_self();
-	stacktop = pthread_get_stackaddr_np(self);
-	stackbot = stacktop - pthread_get_stacksize_np(self);
 
 	// Rely on the fact that our caller has an empty stackframe (no local vars)
 	// to determine the minimum size of a stackframe (frame ptr & return addr)
