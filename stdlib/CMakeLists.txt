@@ -89,8 +89,9 @@ SET_SOURCE_FILES_PROPERTIES(FreeBSD/realpath.c PROPERTIES COMPILE_FLAGS "${CMAKE
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/setenv.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_SETENV -DLIBC_ALIAS_UNSETENV")
 SET_SOURCE_FILES_PROPERTIES(FreeBSD/putenv.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_PUTENV")
 
-# The ppc slice has no Blocks
-set(PPC_OBJECT_EXCLUDE_libc-stdlib qsort_b.c FreeBSD/heapsort_b.c FreeBSD/merge_b.c)
+# The ppc slice has no Blocks, and its text -> float conversions come from gdtoa
+# (strtofp.c has no long double for the pair of doubles of 32-bit PowerPC)
+set(PPC_OBJECT_EXCLUDE_libc-stdlib qsort_b.c FreeBSD/heapsort_b.c FreeBSD/merge_b.c strtofp.c)
 add_darling_object_library(libc-stdlib ${stdlib_sources})
 
 # Libc-1669.60.4 merged psort_b.c and psort_r.c into psort.c, which the I_AM_PSORT_B and

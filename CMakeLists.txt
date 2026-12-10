@@ -151,6 +151,8 @@ set(libc_fat_targets
 		libc-stdtime
 		libc-sys
 		libc-stdlib
+		libc-stdlib_psort_b
+		libc-stdlib_psort_r
 		libc-stdlib_extsn
 		libc-stdlib_cancelable
 		libc-stdio
