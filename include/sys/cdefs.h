@@ -154,6 +154,12 @@ extern int pthread_key_init_np(int, void (*)(void *));
 #endif
 /* Darling: from <mach-o/dyld_priv.h> of the dyld this Libc wants; our dyld_priv.h
  * stops at DYLD_MACOSX_VERSION_11_3. Drop this when it catches up. */
+#ifndef DYLD_MACOSX_VERSION_13_0
+#define DYLD_MACOSX_VERSION_13_0 0x000d0000
+#endif
+#ifndef dyld_platform_version_macOS_13_0
+#define dyld_platform_version_macOS_13_0 ({ (dyld_build_version_t){PLATFORM_MACOS, DYLD_MACOSX_VERSION_13_0}; })
+#endif
 #ifndef DYLD_MACOSX_VERSION_15_4
 #define DYLD_MACOSX_VERSION_15_4 0x000f0400
 #endif
