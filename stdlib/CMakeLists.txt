@@ -9,6 +9,9 @@ set(stdlib_sources
 	grantpt.c
 	l64a.c
 	qsort_b.c
+	# Libc-1534.100.14: the text -> float conversions (strtod, strtof, strtold and the _l
+	# variants) come from the ffpp implementation instead of gdtoa's strto*.c
+	strtofp.c
 )
 
 set(stdlib_sources ${stdlib_sources}

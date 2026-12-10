@@ -105,13 +105,10 @@
 
 extern int pthread_key_init_np(int, void (*)(void *));
 
+// Not needed anymore by this header, but other headers rely on this include being here.
 #include <TargetConditionals.h>
-#if TARGET_OS_SIMULATOR
-/* Simulator keys are offset by 200 */
-#define	__LIBC_PTHREAD_KEY(x)		(210 + (x))
-#else
+
 #define	__LIBC_PTHREAD_KEY(x)		(10 + (x))
-#endif
 
 /*
  * Libc pthread key assignments
@@ -125,3 +122,28 @@ extern int pthread_key_init_np(int, void (*)(void *));
 #define __LIBC_PTHREAD_KEY_TTYNAME	__LIBC_PTHREAD_KEY(6)
 
 #endif /* _LIBC_SYS_CDEFS_H_ */
+
+/*
+ * Darling: clang's bounds-safety attributes live in <ptrcheck.h> and are only keywords
+ * under -fbounds-safety, which we do not build with. The headers of Libc-1534.100.14 and
+ * later use them, so they have to expand to nothing here. Kept in sync with
+ * darling/include/weak_reference.h, which is force-included into every libc compile.
+ */
+#if !__has_feature(bounds_safety)
+#if !defined(__unsafe_indexable)
+#define __unsafe_indexable
+#define __bidi_indexable
+#define __indexable
+#define __single
+#define __null_terminated
+#define __counted_by(x)
+#define __sized_by(x)
+#define __counted_by_or_null(x)
+#define __sized_by_or_null(x)
+#define __terminated_by(x)
+#endif
+#ifndef OS_ASSUME_PTR_ABI_SINGLE_BEGIN
+#define OS_ASSUME_PTR_ABI_SINGLE_BEGIN
+#define OS_ASSUME_PTR_ABI_SINGLE_END
+#endif
+#endif

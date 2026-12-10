@@ -43,6 +43,8 @@ __BEGIN_DECLS
 	#include <string.h>
 #endif
 
+OS_ASSUME_PTR_ABI_SINGLE_BEGIN
+
 #if __GNUC__
 #define os_constant(x) __builtin_constant_p((x))
 #define os_hardware_trap() __asm__ __volatile__ (""); __builtin_trap()
@@ -76,6 +78,14 @@ __BEGIN_DECLS
 #if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(DARLING_NO_OS_LOG)
 #include <os/log_private.h>
 
+#define OS_CRASH_MSG_BUFSZ 80
+
+#ifdef DARLING
+/*
+ * Libc-1534.100.14 composes the crash message with os_log_send_and_compose() and its
+ * OS_LOG_F_SEND/OS_LOG_F_COMPOSE flags, which our os/log_private.h (libtrace) does not
+ * have yet. Darling keeps the os_log_pack_* path it used before, which libtrace provides.
+ */
 #define __os_crash_fmt(...) \
 	({ \
 		const size_t __size = os_log_pack_size(__VA_ARGS__); \
@@ -85,6 +95,20 @@ __BEGIN_DECLS
 		_os_crash_fmt(__pack, __size); \
 		os_hardware_trap(); \
 	})
+#else // DARLING
+#define __os_crash_fmt(fmt, ...) \
+	({ \
+		const char *__fmt_tmp = NULL; \
+		char __buf[OS_CRASH_MSG_BUFSZ] = { 0 }; \
+		char *__composed = os_log_send_and_compose( \
+				OS_LOG_F_SEND | OS_LOG_F_COMPOSE, \
+				&__fmt_tmp, __buf, sizeof(__buf), \
+				OS_LOG_DEFAULT, OS_LOG_TYPE_ERROR, \
+				fmt, __VA_ARGS__); \
+		_os_crash_msg(__fmt_tmp, __composed); \
+		os_hardware_trap(); \
+	})
+#endif // DARLING
 
 #define __os_crash_N(msg) __os_crash_simple(msg)
 #define __os_crash_Y(...) __os_crash_fmt(__VA_ARGS__)
@@ -103,6 +127,11 @@ __BEGIN_DECLS
 #define os_crash(...) \
 	__os_crash_invoke(__has_more_than_one_argument(__VA_ARGS__), __VA_ARGS__)
 
+/*
+ * This API may have been adopted via the older `__os_crash_fmt` macro, so it
+ * must remain until all adopters have been rebuilt with the newer macro.
+ */
+API_AVAILABLE(macos(10.13), ios(11.0), tvos(11.0), watchos(4.0))
 OS_COLD
 extern void
 _os_crash_fmt(os_log_pack_t, size_t);
@@ -301,7 +330,7 @@ os_set_crash_callback(os_crash_callback_t callback) {
 #else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE
 
 #define _os_assert_crash(e, ...) ({ \
-		char *_fail_message = _os_assert_log(e); \
+		char *__unsafe_indexable _fail_message = _os_assert_log(e); \
 		os_crash(_fail_message); \
 		free(_fail_message); \
 })
@@ -505,7 +534,7 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING ignored, void *ctx, const char *
 			__OS_COMPILETIME_ASSERT__(e); \
 		} \
 									\
-		char *_fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
+		char *__unsafe_indexable _fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
 		os_crash(_fail_message);	     \
 		free(_fail_message); \
 	} \
@@ -518,7 +547,7 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING ignored, void *ctx, const char *
 			__OS_COMPILETIME_ASSERT__(!(e)); \
 		} \
 \
-		char *_fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
+		char *__unsafe_indexable _fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
 		os_crash(_fail_message);	     \
 		free(_fail_message); \
 	} \
@@ -527,7 +556,7 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING ignored, void *ctx, const char *
 #define posix_assert_zero_ctx(f, ctx, e) __extension__({ \
 	__typeof__(e) _e = os_slowpath(e); \
 	if (_e == (__typeof__(e))-1) { \
-		char *_fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)errno); \
+		char *__unsafe_indexable _fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)errno); \
 		os_crash(_fail_message);	     \
 		free(_fail_message); \
 	} \
@@ -547,7 +576,7 @@ _os_assumes_log(uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_COLD OS_NOT_TAIL_CALLED
-extern char *
+extern char *__unsafe_indexable
 _os_assert_log(uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
@@ -557,7 +586,7 @@ _os_assumes_log_ctx(os_log_callout_t callout, void *ctx, uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_COLD OS_NOT_TAIL_CALLED
-extern char *
+extern char *__unsafe_indexable
 _os_assert_log_ctx(os_log_callout_t callout, void *ctx, uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
@@ -565,5 +594,6 @@ extern void
 _os_avoid_tail_call(void);
 
 __END_DECLS
+OS_ASSUME_PTR_ABI_SINGLE_END
 
 #endif /* __OS_ASSUMES_H__ */

@@ -88,11 +88,11 @@ struct tm {
 };
 
 #if __DARWIN_UNIX03
-#define CLOCKS_PER_SEC  1000000	/* [XSI] */
+#define CLOCKS_PER_SEC  ((clock_t)1000000)	/* [XSI] */
 #else /* !__DARWIN_UNIX03 */
 #include <machine/_limits.h>	/* Include file containing CLK_TCK. */
 
-#define CLOCKS_PER_SEC  (__DARWIN_CLK_TCK)
+#define CLOCKS_PER_SEC  ((clock_t)(__DARWIN_CLK_TCK))
 #endif /* __DARWIN_UNIX03 */
 
 #ifndef _ANSI_SOURCE
@@ -104,6 +104,8 @@ extern int getdate_err;
 extern long timezone __DARWIN_ALIAS(timezone);
 #endif /* __DARWIN_UNIX03 */
 extern int daylight;
+#else /* UNIFDEF_DRIVERKIT */
+#include <sys/_types/_time_t.h>
 #endif /* UNIFDEF_DRIVERKIT */
 
 __BEGIN_DECLS

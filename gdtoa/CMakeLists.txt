@@ -7,42 +7,26 @@ include_directories("${CMAKE_CURRENT_SOURCE_DIR}")
 
 # set(gdtoa_sources _ldbl_util.c) # doesn't build
 
+# Libc-1534.100.14 replaced the gdtoa text -> float conversions (gdtoa-gethex.c,
+# gdtoa-strtod*.c, gdtoa-strtof.c, gdtoa-strtop*.c, gdtoa-strtord.c, gdtoa-hd_init.c,
+# gdtoa-hexnan.c, machdep_ldis*.c) with stdlib/strtofp.c (ffpp), so what is left here is
+# the float -> text side. The long double of 32-bit PowerPC is a pair of doubles: the
+# printing edits for it (ppc_dd_exact.h, used by _hdtoa.c and _ldtoa.c) are ours and stay.
 set(gdtoa_sources ${gdtoa_sources}
 	FreeBSD/gdtoa-dmisc.c
 	FreeBSD/gdtoa-dtoa.c
 	FreeBSD/gdtoa-gdtoa.c
-	FreeBSD/gdtoa-gethex.c
 	FreeBSD/gdtoa-gmisc.c
-	FreeBSD/gdtoa-hd_init.c
-	FreeBSD/gdtoa-hexnan.c
 	FreeBSD/gdtoa-misc.c
 	FreeBSD/gdtoa-smisc.c
-	FreeBSD/gdtoa-strtod.c
-	FreeBSD/gdtoa-strtodg.c
-	FreeBSD/gdtoa-strtof.c
-	#FreeBSD/gdtoa-strtoIg.c
-	FreeBSD/gdtoa-strtopdd.c
-	FreeBSD/gdtoa-strtopx.c
-	FreeBSD/gdtoa-strtord.c
 	FreeBSD/gdtoa-sum.c
 	FreeBSD/gdtoa-ulp.c
 	FreeBSD/glue.c
 	FreeBSD/_hdtoa.c
-	FreeBSD/_ldtoa.c
-	#FreeBSD/machdep_ldisd.c # these are not for x86
-	#FreeBSD/machdep_ldisdd.c
-	#FreeBSD/machdep_ldisQ.c
-	FreeBSD/machdep_ldisx.c)
+	FreeBSD/_ldtoa.c)
 
 #SET_SOURCE_FILES_PROPERTIES(FreeBSD/gdtoa-strtod.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_STRTOD -DLIBC_ALIAS_STRTOD_L")
 #SET_SOURCE_FILES_PROPERTIES(FreeBSD/gdtoa-strtof.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_STRTOF -DLIBC_ALIAS_STRTOF_L")
-
-# The long double of 32-bit PowerPC is a pair of doubles, the others' is IEEE extended precision: the ppc slice has the
-# conversions of the first (machdep_ldisdd.c) in place of the second (machdep_ldisx.c)
-set(PPC_OBJECT_EXCLUDE_libc-gdtoa FreeBSD/machdep_ldisx.c)
-set(PPC_OBJECT_EXTRA_SOURCES_libc-gdtoa FreeBSD/machdep_ldisdd.c)
-set(PPC_OBJECT_EXCLUDE_libc-gdtoa_dyld FreeBSD/machdep_ldisx.c)
-set(PPC_OBJECT_EXTRA_SOURCES_libc-gdtoa_dyld FreeBSD/machdep_ldisdd.c)
 
 add_darling_object_library(libc-gdtoa ${gdtoa_sources})
 add_library(libc-gdtoa_dyld OBJECT ${gdtoa_sources})
@@ -51,17 +35,3 @@ if (DARLING_PPC)
 	darling_ppc_object_library(libc-gdtoa_dyld)
 endif ()
 make_fat(libc-gdtoa_dyld)
-
-# Legacy variant
-if (TARGET_i386)
-	set(gdtoa-legacy_sources
-		FreeBSD/gdtoa-strtod.c
-		FreeBSD/gdtoa-strtodg.c
-		FreeBSD/gdtoa-strtof.c)
-	add_library(libc-gdtoa_legacy OBJECT ${gdtoa-legacy_sources})
-	if (DARLING_PPC)
-		darling_ppc_object_library(libc-gdtoa_legacy)
-	endif ()
-	SET_TARGET_PROPERTIES(libc-gdtoa_legacy PROPERTIES COMPILE_FLAGS
-		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
-endif (TARGET_i386)
