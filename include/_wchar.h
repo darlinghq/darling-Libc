@@ -145,19 +145,9 @@ wchar_t	*wcscpy(wchar_t * __restrict _LIBC_UNSAFE_INDEXABLE,
 		const wchar_t * __restrict) _LIBC_PTRCHECK_REPLACED(wcslcpy);
 size_t	wcscspn(const wchar_t *, const wchar_t *);
 #ifndef UNIFDEF_DRIVERKIT
-//Begin-Libc
-#ifndef LIBC_ALIAS_WCSFTIME
-//End-Libc
 size_t	wcsftime(wchar_t * __restrict _LIBC_COUNT(__maxlen), size_t __maxlen,
 		const wchar_t * __restrict, const struct tm * __restrict)
 		__DARWIN_ALIAS(wcsftime);
-//Begin-Libc
-#else /* LIBC_ALIAS_WCSFTIME */
-size_t	wcsftime(wchar_t * __restrict _LIBC_COUNT(__maxlen), size_t __maxlen,
-		const wchar_t * __restrict, const struct tm * __restrict)
-		LIBC_ALIAS(wcsftime);
-#endif /* !LIBC_ALIAS_WCSFTIME */
-//End-Libc
 #endif /* UNIFDEF_DRIVERKIT */
 size_t	wcslen(const wchar_t *);
 wchar_t	*_LIBC_UNSAFE_INDEXABLE

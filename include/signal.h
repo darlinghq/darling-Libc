@@ -102,14 +102,9 @@ int	sigrelse(int);
 void    (* _Nullable sigset(int, void (* _Nullable)(int)))(int);
 int	sigsuspend(const sigset_t *) __DARWIN_ALIAS_C(sigsuspend);
 int	sigwait(const sigset_t * __restrict, int * __restrict) __DARWIN_ALIAS_C(sigwait);
-
-||||||| libc/tags/Libc-1534.100.14/include/signal.h
-//Begin-Libc
-#else /* LIBC_ALIAS_SIGWAIT */
-int	sigwait(const sigset_t * __restrict, int * __restrict) LIBC_ALIAS_C(sigwait);
-#endif /* !LIBC_ALIAS_SIGWAIT */
-//End-Libc
-
+#if !defined(_POSIX_C_SOURCE) || _POSIX_C_SOURCE >= 200809L || defined(_DARWIN_C_SOURCE)
+void	psignal(int, const char *);
+#endif /*  (!_POSIX_C_SOURCE || _POSIX_C_SOURCE >= 200809L || _DARWIN_C_SOURCE) */
 #if !defined(_POSIX_C_SOURCE) || defined(_DARWIN_C_SOURCE)
 int	sigblock(int);
 int	sigsetmask(int);
