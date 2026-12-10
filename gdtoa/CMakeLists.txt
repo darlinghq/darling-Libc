@@ -16,17 +16,25 @@ include_directories("${CMAKE_CURRENT_SOURCE_DIR}")
 #
 # Two things strtofp.c does not provide, so the gdtoa parser of Libc-1439.141.1 stays
 # for them (gdtoa-gethex.c, gdtoa-hd_init.c, gdtoa-hexnan.c, gdtoa-strtod.c,
-# gdtoa-strtodg.c, gdtoa-strtof.c, gdtoa-strtopdd.c and machdep_ldisdd.c are kept from it):
+# gdtoa-strtodg.c, gdtoa-strtof.c, gdtoa-strtopdd.c, gdtoa-strtord.c and machdep_ldisdd.c
+# are kept from it):
 #  - strtofp.c has no long double for the pair of doubles of 32-bit PowerPC, so the ppc
 #    slice keeps all of its text -> float conversions here (strtold from strtopdd), and
 #    stdlib leaves strtofp.c out of that slice;
 #  - the pre-UNIX2003 strtod, strtof and their _l variants of the i386 slice (and of the
 #    ppc slice, which mirrors it) come from the legacy variant below, as Apple's last
 #    release with an i386 slice built them.
+#
+# gdtoa_parse_sources are the helpers of both: they have no variant-specific code, and
+# gdtoa-strtodg.c defines its tables only outside BUILDING_VARIANT, so it is always built
+# as the plain variant here.
 set(gdtoa_parse_sources
 	FreeBSD/gdtoa-gethex.c
 	FreeBSD/gdtoa-hd_init.c
-	FreeBSD/gdtoa-hexnan.c)
+	FreeBSD/gdtoa-hexnan.c
+	FreeBSD/gdtoa-strtodg.c
+	FreeBSD/gdtoa-strtord.c)
+set_source_files_properties(FreeBSD/gdtoa-strtodg.c PROPERTIES COMPILE_FLAGS "-UBUILDING_VARIANT")
 set(gdtoa_sources ${gdtoa_sources}
 	FreeBSD/gdtoa-dmisc.c
 	FreeBSD/gdtoa-dtoa.c
@@ -45,7 +53,6 @@ set(gdtoa_sources ${gdtoa_sources}
 
 set(PPC_OBJECT_EXTRA_SOURCES_libc-gdtoa ${gdtoa_parse_sources}
 	FreeBSD/gdtoa-strtod.c
-	FreeBSD/gdtoa-strtodg.c
 	FreeBSD/gdtoa-strtof.c
 	FreeBSD/gdtoa-strtopdd.c
 	FreeBSD/machdep_ldisdd.c)
@@ -62,7 +69,6 @@ make_fat(libc-gdtoa_dyld)
 if (TARGET_i386)
 	add_library(libc-gdtoa_legacy OBJECT
 		FreeBSD/gdtoa-strtod.c
-		FreeBSD/gdtoa-strtodg.c
 		FreeBSD/gdtoa-strtof.c
 		${gdtoa_parse_sources})
 	# the ppc slice has the helpers in libc-gdtoa already
