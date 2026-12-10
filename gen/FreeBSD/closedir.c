@@ -43,6 +43,10 @@
 #endif /* !__APPLE__ */
 #include "telldir.h"
 
+#if defined(DARLING) && defined(VARIANT_LEGACY)
+// not included in the legacy variant: fdclosedir has the same name in every variant, and
+// the plain build already defines it (as with _filldir in opendir.c)
+#else
 /*
  * close a directory.
  */
@@ -68,6 +72,7 @@ fdclosedir(DIR *dirp)
 	free((void *)dirp);
 	return (fd);
 }
+#endif
 
 int
 closedir(DIR *dirp)
