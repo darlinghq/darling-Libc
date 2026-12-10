@@ -146,4 +146,10 @@ extern int pthread_key_init_np(int, void (*)(void *));
 #define OS_ASSUME_PTR_ABI_SINGLE_BEGIN
 #define OS_ASSUME_PTR_ABI_SINGLE_END
 #endif
+#ifndef __swift_nonisolated
+#define __swift_nonisolated
+#endif
+#ifndef __swift_nonisolated_unsafe
+#define __swift_nonisolated_unsafe
+#endif
 #endif
