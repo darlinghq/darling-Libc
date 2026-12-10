@@ -15,8 +15,13 @@
 
 #ifdef HAVE_WCTYPE_H
 #include <wctype.h>
-#endif /* !HAVE_WCTYPE_H */
+#endif /* HAVE_WCTYPE_H */
 
+#ifdef HAVE_SYS_TYPES_H
+#include <sys/types.h>
+#endif /* HAVE_SYS_TYPES_H */
+
+#include <limits.h>
 #include <ctype.h>
 
 #ifdef __LIBC__
@@ -28,11 +33,15 @@
 #include "tre.h"
 #include "tre-last-matched.h"
 
+#define TRE_MAX_RE	65536
+#define TRE_MAX_STRING	INT_MAX
+#define TRE_MAX_STACK	1048576
+
 #ifdef TRE_DEBUG
 #include <stdio.h>
-#define DPRINT(msg) do {printf msg; fflush(stdout);} while(/*CONSTCOND*/0)
+#define DPRINT(msg) do {printf msg; fflush(stdout);} while(/*CONSTCOND*/(void)0,0)
 #else /* !TRE_DEBUG */
-#define DPRINT(msg) do { } while(/*CONSTCOND*/0)
+#define DPRINT(msg) do { } while(/*CONSTCOND*/(void)0,0)
 #endif /* !TRE_DEBUG */
 
 #define elementsof(x)	( sizeof(x) / sizeof(x[0]) )
@@ -58,7 +67,11 @@
 
 /* Wide characters. */
 typedef wint_t tre_cint_t;
+#if WCHAR_MAX <= INT_MAX
 #define TRE_CHAR_MAX WCHAR_MAX
+#else /* WCHAR_MAX > INT_MAX */
+#define TRE_CHAR_MAX INT_MAX
+#endif
 
 #ifdef TRE_MULTIBYTE
 #define TRE_MB_CUR_MAX MB_CUR_MAX
@@ -334,19 +347,19 @@ tre_fill_pmatch(size_t nmatch, regmatch_t pmatch[ __restrict ], int cflags,
 		const tre_tnfa_t * __restrict tnfa, const tre_tag_t * __restrict tags, int match_eo);
 
 __private_extern__ reg_errcode_t
-tre_tnfa_run_parallel(const tre_tnfa_t * __restrict tnfa, const void * __restrict string, int len,
-		      tre_str_type_t type, tre_tag_t * __restrict match_tags, int eflags,
-		      int * __restrict match_end_ofs);
+tre_tnfa_run_parallel(const tre_tnfa_t * __restrict tnfa, const void * __restrict string,
+		      ssize_t len, tre_str_type_t type, tre_tag_t * __restrict match_tags,
+		      int eflags, int * __restrict match_end_ofs);
 
 __private_extern__ reg_errcode_t
 tre_tnfa_run_backtrack(const tre_tnfa_t * __restrict tnfa, const void * __restrict string,
-		       int len, tre_str_type_t type, tre_tag_t * __restrict match_tags,
+		       ssize_t len, tre_str_type_t type, tre_tag_t * __restrict match_tags,
 		       int eflags, int * __restrict match_end_ofs);
 
 #ifdef TRE_APPROX
 __private_extern__ reg_errcode_t
-tre_tnfa_run_approx(const tre_tnfa_t * __restrict tnfa, const void * __restrict string, int len,
-		    tre_str_type_t type, tre_tag_t * __restrict match_tags,
+tre_tnfa_run_approx(const tre_tnfa_t * __restrict tnfa, const void * __restrict string,
+		    ssize_t len, tre_str_type_t type, tre_tag_t * __restrict match_tags,
 		    regamatch_t * __restrict match, regaparams_t params,
 		    int eflags, int * __restrict match_end_ofs);
 #endif /* TRE_APPROX */
