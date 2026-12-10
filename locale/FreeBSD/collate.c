@@ -67,6 +67,10 @@ static void wntohl(wchar_t *, int);
 #endif /* __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN */
 void __collate_err(int ex, const char *f) __dead2;
 
+static collate_chain_t *chainsearch(struct xlocale_collate *, const wchar_t *,
+    int *);
+static collate_large_t *largesearch(struct xlocale_collate *, const wchar_t);
+
 /*
  * Normally, the __collate_* routines should all be __private_extern__,
  * but grep is using them (3715846).  Until we can provide an alternative,
@@ -103,7 +107,7 @@ destruct_collate(void *t)
 
 static void
 __collate_fill_info(struct xlocale_collate *TMP,
-    collate_legacy_info_t *info)
+    collate_legacy_info_t *info, int32_t pri_count[LEGACY_COLL_WEIGHTS_MAX])
 {
 	collate_info_t *dinfo = TMP->info;
 
@@ -115,6 +119,8 @@ __collate_fill_info(struct xlocale_collate *TMP,
 	 */
 	memset(dinfo, 0, sizeof(*dinfo));
 	assert(sizeof(info->directive) <= sizeof(dinfo->directive));
+	assert(LEGACY_COLL_WEIGHTS_MAX <=
+	    (sizeof(dinfo->pri_count) / sizeof(dinfo->pri_count[0])));
 	assert(sizeof(info->subst_count) <= sizeof(dinfo->subst_count));
 	assert(sizeof(info->undef_pri) <= sizeof(dinfo->undef_pri));
 
@@ -127,10 +133,68 @@ __collate_fill_info(struct xlocale_collate *TMP,
 
 	/* Now fill in arrays */
 	memcpy(dinfo->directive, info->directive, sizeof(info->directive));
-	/* No analog for dinfo->pri_count */
+	memcpy(dinfo->pri_count, pri_count, sizeof(int[COLL_WEIGHTS_MAX]));
 	memcpy(dinfo->subst_count, info->subst_count,
 	    sizeof(info->subst_count));
 	memcpy(dinfo->undef_pri, info->undef_pri, sizeof(info->undef_pri));
+}
+
+static void
+__collate_resolve_legacy_substitutions(locale_t loc)
+{
+	struct xlocale_collate *table;
+	collate_chain_t *p2;
+	collate_large_t *match;
+	collate_subst_t *p;
+	wchar_t key;
+	int32_t newpri;
+	int i, len, z;
+
+	table = XLOCALE_COLLATE(loc);
+	for (i = 0; i < table->info->directive_count; i++) {
+		p = table->subst_table[i];
+
+		/*
+		 * For each pass, we go through the substitution table and
+		 * replace literal substitutions with the index into the table
+		 * so that we don't need to do a binary search of the table
+		 * after we've loaded it, in accordance with how the modern
+		 * locale format operates.
+		 */
+		for (z = 0; z < table->info->subst_count[i]; z++) {
+			key = p[z].val;
+			newpri = p[z].val = COLLATE_SUBST_PRIORITY | z;
+
+			if (((p2 = chainsearch(table, &key, &len)) != NULL)) {
+				p2->pri[i] = newpri;
+			} else if (key <= UCHAR_MAX) {
+				table->char_pri_table[key].pri[i] = newpri;
+			} else if (table->info->large_count > 0 &&
+			    ((match = largesearch(table, key)) != NULL)) {
+				match->pri.pri[i] = newpri;
+			} else {
+				/*
+				 * This shouldn't really happen, but we'll leave
+				 * it alone.
+				 */
+				continue;
+			}
+
+			/*
+			 * Expand the character into its priority, as expected
+			 * by the new format.
+			 */
+			for (size_t n = 0; n < sizeof(p[z].str); n++) {
+				key = p[z].str[n];
+				if (key == 0)
+					break;
+
+				__collate_lookup_which(&key, &len, &newpri, 0,
+				    loc);
+				p[z].str[n] = newpri;
+			}
+		}
+	}
 }
 
 static int
@@ -143,6 +207,7 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 	collate_legacy_chain_t *lchain_table;
 	collate_legacy_large_t *llarge_table;
 	collate_legacy_subst_t *lsubst_table[2];
+	int32_t pri_count[LEGACY_COLL_WEIGHTS_MAX] = {1, 1};
 	char *XTMP;
 	int i, chains, z;
 
@@ -155,6 +220,9 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 	for(z = 0; z < info->directive_count; z++) {
 		info->undef_pri[z] = ntohl(info->undef_pri[z]);
 		info->subst_count[z] = ntohl(info->subst_count[z]);
+
+		if (info->undef_pri[z] < 0)
+			info->undef_pri[z] *= -1;
 	}
 	info->chain_count = ntohl(info->chain_count);
 	info->large_pri_count = ntohl(info->large_pri_count);
@@ -198,6 +266,12 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 	    (sizeof (collate_chain_t) * chains) +
 	    (sizeof (collate_large_t) * info->large_pri_count);
 	for(z = 0; z < info->directive_count; z++) {
+		/*
+		 * COLLATE_SUBST_DUP was used to bypass some of these accounting
+		 * things, so we have to fix the subst_count.
+		 */
+		if ((info->flags & COLLATE_SUBST_DUP) != 0 && z > 0)
+			info->subst_count[z] = info->subst_count[0];
 		i += sizeof(collate_subst_t) * info->subst_count[z];
 	}
 	if ((table->info = calloc(1, i)) == NULL) {
@@ -227,13 +301,20 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 		XTMP += info->subst_count[0] * sizeof(collate_subst_t);
 	} else
 		table->subst_table[0] = NULL;
-	if (info->flags & COLLATE_SUBST_DUP)
-		table->subst_table[1] = table->subst_table[0];
-	else if (info->subst_count[1] > 0) {
-		lsubst_table[1] = (void *)TMP;
+	if (info->subst_count[1] > 0) {
 		table->subst_table[1] = (collate_subst_t *)XTMP;
-		TMP += info->subst_count[1] * sizeof(collate_legacy_subst_t);
 		XTMP += info->subst_count[1] * sizeof(collate_subst_t);
+		if ((info->flags & COLLATE_SUBST_DUP) != 0) {
+			/*
+			 * We use the same legacy table as for the first order,
+			 * and we'll just copy the data into the second as an
+			 * expansion/de-dupe mechanism.
+			 */
+			lsubst_table[1] = lsubst_table[0];
+		} else {
+			lsubst_table[1] = (void *)TMP;
+			TMP += info->subst_count[1] * sizeof(collate_legacy_subst_t);
+		}
 	} else
 		table->subst_table[1] = NULL;
 
@@ -259,12 +340,15 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 		collate_char_t *p = table->char_pri_table;
 		collate_legacy_char_t *lp = lchar_table;
 		for(i = UCHAR_MAX + 1; i-- > 0; p++, lp++) {
-			for(z = 0; z < info->directive_count; z++)
+			for(z = 0; z < info->directive_count; z++) {
 #if __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN
 				p->pri[z] = ntohl(lp->pri[z]);
 #else
 				p->pri[z] = lp->pri[z];
 #endif
+
+				pri_count[z] = MAX(pri_count[z], p->pri[z] + 1);
+			}
 		}
 	}
 
@@ -279,9 +363,9 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 #if __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN
 				p->val = ntohl(p->val);
 				wntohl(p->str, LEGACY_COLLATE_STR_LEN);
+#endif
 			}
 		}
-#endif
 	}
 
 	{
@@ -292,12 +376,14 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 #if __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN
 			wntohl(p->str, LEGACY_COLLATE_STR_LEN);
 #endif
-			for(z = 0; z < info->directive_count; z++)
+			for(z = 0; z < info->directive_count; z++) {
 #if __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN
 				p->pri[z] = ntohl(lp->pri[z]);
 #else
 				p->pri[z] = lp->pri[z];
 #endif
+				pri_count[z] = MAX(pri_count[z], p->pri[z] + 1);
+			}
 		}
 	}
 	if (info->large_pri_count > 0) {
@@ -308,21 +394,33 @@ __collate_load_tables_legacy(const char *encoding, locale_t loc, char *TMP,
 #if __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN
 			p->val = ntohl(p->val);
 #endif
-			for(z = 0; z < info->directive_count; z++)
+			for(z = 0; z < info->directive_count; z++) {
 #if __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN
 				p->pri.pri[z] = ntohl(lp->pri.pri[z]);
 #else
 				p->pri.pri[z] = lp->pri.pri[z];
 #endif
+				pri_count[z] = MAX(pri_count[z],
+				    p->pri.pri[z] + 1);
+			}
 		}
 	}
 	(void)strcpy(table->header.locale, encoding);
-	__collate_fill_info(table, info);
+	__collate_fill_info(table, info, pri_count);
+
 	xlocale_release(*cachep);
 	*cachep = table;
 	xlocale_release(loc->components[XLC_COLLATE]);
 	loc->components[XLC_COLLATE] = (void *)table;
 	/* no need to retain, since we set retain_count to 2 above */
+
+	/*
+	 * With the table fully populated, go back and resolve substitutions so
+	 * that we can do the expected quicker lookups.
+	 */
+	__collate_resolve_legacy_substitutions(loc);
+	/* Expanded, drop the flag to avoid any misbehavior. */
+	table->info->flags &= ~COLLATE_SUBST_DUP;
 
 	table->__collate_load_error = 0;
 	if (loc == &__global_locale)
@@ -535,8 +633,13 @@ substsearch(const wchar_t key, collate_subst_t *tab, int n)
 __private_extern__ wchar_t *
 __collate_substitute(const wchar_t *s, int which, locale_t loc)
 {
+#ifdef __APPLE__
+	size_t dest_len, len, nlen;
+	size_t n, delta, nsubst;
+#else
 	int dest_len, len, nlen;
 	int n, delta, nsubst;
+#endif
 	wchar_t *dest_str = NULL;
 	const wchar_t *fp;
 	collate_subst_t *subst, *match;
@@ -600,13 +703,16 @@ lookup_substsearch(struct xlocale_collate *table, const wchar_t key, int pass)
 
 
 static collate_chain_t *
-chainsearch(const wchar_t *key, int *len, locale_t loc)
+chainsearch(struct xlocale_collate *table, const wchar_t *key, int *len)
 {
 	int low = 0;
-	int high = collate_info->chain_count - 1;
+	int high = table->info->chain_count - 1;
 	int next, compar, l;
 	collate_chain_t *p;
-	collate_chain_t *tab = collate_chain_pri_table;
+	collate_chain_t *tab = table->chain_pri_table;
+
+	if (high < 0)
+		return (NULL);
 
 	while (low <= high) {
 		next = (low + high) / 2;
@@ -629,13 +735,16 @@ chainsearch(const wchar_t *key, int *len, locale_t loc)
 }
 
 static collate_large_t *
-largesearch(const wchar_t key, locale_t loc)
+largesearch(struct xlocale_collate *table, const wchar_t key)
 {
 	int low = 0;
-	int high = collate_info->large_count - 1;
+	int high = table->info->large_count - 1;
 	int next, compar;
 	collate_large_t *p;
-	collate_large_t *tab = collate_large_pri_table;
+	collate_large_t *tab = table->large_pri_table;
+
+	if (high < 0)
+		return (NULL);
 
 	while (low <= high) {
 		next = (low + high) / 2;
@@ -651,9 +760,107 @@ largesearch(const wchar_t key, locale_t loc)
 	return NULL;
 }
 
+void
+_collate_lookup(struct xlocale_collate *table, const wchar_t *t,
+    int *len, int *pri, int which, const int **state)
+{
+	collate_chain_t *p2;
+	collate_large_t *match;
+	int p, l;
+	const int *sptr;
+
+	/*
+	 * If this is the "last" pass for the UNDEFINED, then
+	 * we just return the priority itself.
+	 */
+	if (which >= table->info->directive_count) {
+		*pri = *t;
+		*len = 1;
+		*state = NULL;
+		return;
+	}
+
+	/*
+	 * If we have remaining substitution data from a previous call,
+	 * consume it first.
+	 */
+	if ((sptr = *state) != NULL) {
+		*pri = *sptr;
+		sptr++;
+		if ((sptr == *state) || (*sptr == 0))
+			*state = NULL;
+		else
+			*state = sptr;
+		*len = 0;
+		return;
+	}
+
+	/* No active substitutions */
+	*len = 1;
+
+	/*
+	 * Check for composites such as diphthongs that collate as a
+	 * single element (aka chains or collating-elements).
+	 */
+	if (((p2 = chainsearch(table, t, &l)) != NULL) &&
+	    ((p = p2->pri[which]) >= 0)) {
+
+		*len = l;
+		*pri = p;
+
+	} else if (*t <= UCHAR_MAX) {
+
+		/*
+		 * Character is a small (8-bit) character.
+		 * We just look these up directly for speed.
+		 */
+		*pri = table->char_pri_table[*t].pri[which];
+
+	} else if (table->info->large_count > 0 &&
+	    ((match = largesearch(table, *t)) != NULL)) {
+
+		/*
+		 * Character was found in the extended table.
+		 */
+		*pri = match->pri.pri[which];
+
+	} else {
+		/*
+		 * Character lacks a specific definition.
+		 */
+		if (table->info->directive[which] & DIRECTIVE_UNDEFINED) {
+			/* Mask off sign bit to prevent ordering confusion. */
+			*pri = (*t & COLLATE_MAX_PRIORITY);
+		} else {
+			*pri = table->info->undef_pri[which];
+		}
+		/* No substitutions for undefined characters! */
+		return;
+	}
+
+	/*
+	 * Try substituting (expanding) the character.  We are
+	 * currently doing this *after* the chain compression.  I
+	 * think it should not matter, but this way might be slightly
+	 * faster.
+	 *
+	 * We do this after the priority search, as this will help us
+	 * to identify a single key value.  In order for this to work,
+	 * its important that the priority assigned to a given element
+	 * to be substituted be unique for that level.  The localedef
+	 * code ensures this for us.
+	 */
+	if ((sptr = lookup_substsearch(table, *pri, which)) != NULL) {
+		if ((*pri = *sptr) > 0) {
+			sptr++;
+			*state = *sptr ? sptr : NULL;
+		}
+	}
+}
+
 /*
 * This is provided for programs (like grep) that are calling this
-* private function.  This is also used by wcscoll()
+* private function.  Callers should likely be migrated to _collate_lookup.
 */
 void
 __collate_lookup_l(const wchar_t *t, int *len, int *prim, int *sec, locale_t loc)
@@ -687,7 +894,7 @@ __collate_lookup_l(const wchar_t *t, int *len, int *prim, int *sec, locale_t loc
 	 * Check for composites such as diphthongs that collate as a
 	 * single element (aka chains or collating-elements).
 	 */
-	if (((p2 = chainsearch(t, &l, loc)) != NULL &&
+	if (((p2 = chainsearch(table, t, &l)) != NULL &&
 	    p2->pri[0] >= 0)) {
 
 		*len = l;
@@ -704,7 +911,7 @@ __collate_lookup_l(const wchar_t *t, int *len, int *prim, int *sec, locale_t loc
 		*sec = collate_char_pri_table[*t].pri[1];
 
 	} else if (collate_info->large_count > 0 &&
-	    ((match = largesearch(*t, loc)) != NULL)) {
+	    ((match = largesearch(table, *t)) != NULL)) {
 
 		/*
 		 * Character was found in the extended table.
@@ -808,7 +1015,7 @@ __collate_lookup_which(const wchar_t *t, int *len, int *pri, int which, locale_t
 	/* No active substitutions */
 	*len = 1;
 
-	if (((p2 = chainsearch(t, &l, loc)) != NULL &&
+	if (((p2 = chainsearch(table, t, &l)) != NULL &&
 	    (p = p2->pri[which]) >= 0)) {
 
 		*len = l;
@@ -823,7 +1030,7 @@ __collate_lookup_which(const wchar_t *t, int *len, int *pri, int which, locale_t
 		*pri = collate_char_pri_table[*t].pri[which];
 
 	} else if ((collate_info->large_count) > 0 &&
-	    (match = largesearch(*t, loc)) != NULL) {
+	    (match = largesearch(table, *t)) != NULL) {
 
 		/*
 		 * Character was found in the extended table.
@@ -902,92 +1109,6 @@ __collate_wcsdup(const wchar_t *s)
 }
 
 __private_extern__ void
-__collate_xfrm(const wchar_t *src, wchar_t **xf, locale_t loc)
-{
-	int pri, len;
-	size_t slen;
-	const wchar_t *t;
-	wchar_t *tt = NULL, *tr = NULL;
-	int direc, pass;
-	wchar_t *xfp;
-	collate_info_t *info = collate_info;
-	int sverrno;
-
-	for(pass = 0; pass < COLL_WEIGHTS_MAX; pass++)
-		xf[pass] = NULL;
-	for(pass = 0; pass < info->directive_count; pass++) {
-		direc = info->directive[pass];
-		if (pass == 0 || !(info->flags & COLLATE_SUBST_DUP)) {
-			sverrno = errno;
-			free(tt);
-			errno = sverrno;
-			tt = __collate_substitute(src, pass, loc);
-		}
-		if (direc & DIRECTIVE_BACKWARD) {
-			wchar_t *bp, *fp, c;
-			sverrno = errno;
-			free(tr);
-			errno = sverrno;
-			tr = __collate_wcsdup(tt ? tt : src);
-			bp = tr;
-			fp = tr + wcslen(tr) - 1;
-			while(bp < fp) {
-				c = *bp;
-				*bp++ = *fp;
-				*fp-- = c;
-			}
-			t = (const wchar_t *)tr;
-		} else if (tt)
-			t = (const wchar_t *)tt;
-		else
-			t = (const wchar_t *)src;
-		sverrno = errno;
-		if ((xf[pass] = (wchar_t *)malloc(sizeof(wchar_t) * (wcslen(t) + 1))) == NULL) {
-			errno = sverrno;
-			slen = 0;
-			goto end;
-		}
-		errno = sverrno;
-		xfp = xf[pass];
-		if (direc & DIRECTIVE_POSITION) {
-			while(*t) {
-				__collate_lookup_which(t, &len, &pri, pass, loc);
-				t += len;
-				if (pri <= 0) {
-					if (pri < 0) {
-						errno = EINVAL;
-						slen = 0;
-						goto end;
-					}
-					pri = COLLATE_MAX_PRIORITY;
-				}
-				*xfp++ = pri;
-			}
-		} else {
-			while(*t) {
-				__collate_lookup_which(t, &len, &pri, pass, loc);
-				t += len;
-				if (pri <= 0) {
-					if (pri < 0) {
-						errno = EINVAL;
-						slen = 0;
-						goto end;
-					}
-					continue;
-				}
-				*xfp++ = pri;
-			}
- 		}
-		*xfp = 0;
-	}
-  end:
-	sverrno = errno;
-	free(tt);
-	free(tr);
-	errno = sverrno;
-}
-
-__private_extern__ void
 __collate_err(int ex, const char *f)
 {
 	const char *s;
@@ -1022,6 +1143,7 @@ __collate_collating_symbol(wchar_t *dst, size_t dlen, const char *src, size_t sl
 {
 	wchar_t wname[COLLATE_STR_LEN];
 	wchar_t w, *wp;
+	struct xlocale_collate *table;
 	size_t len, l;
 
 	/* POSIX locale */
@@ -1033,6 +1155,7 @@ __collate_collating_symbol(wchar_t *dst, size_t dlen, const char *src, size_t sl
 		*dst = *src;
 		return 1;
 	}
+	table = XLOCALE_COLLATE(loc);
 	for(wp = wname, len = 0; slen > 0; len++) {
 		l = mbrtowc_l(&w, src, slen, ps, loc);
 		if (l == (size_t)-1 || l == (size_t)-2)
@@ -1057,7 +1180,7 @@ __collate_collating_symbol(wchar_t *dst, size_t dlen, const char *src, size_t sl
 			return 0;
 		} else if (collate_info->large_count > 0) {
 			collate_large_t *match;
-			match = largesearch(*wname, loc);
+			match = largesearch(table, *wname);
 			if (match && match->pri.pri[0] >= 0) {
 				if (dlen > 0)
 					*dst = *wname;
@@ -1070,7 +1193,7 @@ __collate_collating_symbol(wchar_t *dst, size_t dlen, const char *src, size_t sl
 	if (collate_info->chain_count > 0) {
 		collate_chain_t *match;
 		int ll;
-		match = chainsearch(wname, &ll, loc);
+		match = chainsearch(table, wname, &ll);
 		if (match) {
 			if (ll < dlen)
 				dlen = ll;
@@ -1095,12 +1218,14 @@ __collate_equiv_class(const char *src, size_t slen, mbstate_t *ps, locale_t loc)
 {
 	wchar_t wname[COLLATE_STR_LEN];
 	wchar_t w, *wp;
+	struct xlocale_collate *table;
 	size_t len, l;
 	int e;
 
 	/* POSIX locale */
 	if (XLOCALE_COLLATE(loc)->__collate_load_error)
 		return 0;
+	table = XLOCALE_COLLATE(loc);
 	for(wp = wname, len = 0; slen > 0; len++) {
 		l = mbrtowc_l(&w, src, slen, ps, loc);
 		if (l == (size_t)-1 || l == (size_t)-2)
@@ -1121,7 +1246,7 @@ __collate_equiv_class(const char *src, size_t slen, mbstate_t *ps, locale_t loc)
 			e = collate_char_pri_table[*wname].pri[0];
 		else if (collate_info->large_count > 0) {
 			collate_large_t *match;
-			match = largesearch(*wname, loc);
+			match = largesearch(table, *wname);
 			if (match)
 				e = match->pri.pri[0];
 		}
@@ -1133,7 +1258,7 @@ __collate_equiv_class(const char *src, size_t slen, mbstate_t *ps, locale_t loc)
 	if (collate_info->chain_count > 0) {
 		collate_chain_t *match;
 		int ll;
-		match = chainsearch(wname, &ll, loc);
+		match = chainsearch(table, wname, &ll);
 		if (match) {
 			e = match->pri[0];
 			if (e == 0)
@@ -1168,12 +1293,14 @@ __collate_equiv_match(int equiv_class, wchar_t *dst, size_t dlen, wchar_t start,
 	wchar_t buf[COLLATE_STR_LEN], *wp;
 	mbstate_t save;
 	const char *s = src;
+	struct xlocale_collate *table;
 	size_t sl = slen;
 	collate_chain_t *ch = NULL;
 
 	/* POSIX locale */
 	if (XLOCALE_COLLATE(loc)->__collate_load_error)
 		return (size_t)-1;
+	table = XLOCALE_COLLATE(loc);
 	if (equiv_class == IGNORE_EQUIV_CLASS)
 		equiv_class = 0;
 	if (ps)
@@ -1196,7 +1323,7 @@ __collate_equiv_match(int equiv_class, wchar_t *dst, size_t dlen, wchar_t start,
 		len++;
 	}
 	*wp = 0;
-	if (len > 1 && (ch = chainsearch(buf, &i, loc)) != NULL) {
+	if (len > 1 && (ch = chainsearch(table, buf, &i)) != NULL) {
 		int e = ch->pri[0];
 		if (e < 0)
 			e = -e;
@@ -1210,7 +1337,7 @@ __collate_equiv_match(int equiv_class, wchar_t *dst, size_t dlen, wchar_t start,
 			goto found;
 	} else if (collate_info->large_count > 0) {
 		collate_large_t *match;
-		match = largesearch(*buf, loc);
+		match = largesearch(table, *buf);
 		if (match && equiv_class == match->pri.pri[0])
 			goto found;
 	}
@@ -1249,36 +1376,438 @@ found:
 	return len;
 }
 
+static const int32_t *
+__collate_pri_for(locale_t loc, wchar_t ch)
+{
+	struct xlocale_collate *table;
+	collate_large_t *match;
+
+	assert(!XLOCALE_COLLATE(loc)->__collate_load_error);
+	table = XLOCALE_COLLATE(loc);
+
+	if (ch <= UCHAR_MAX)
+		return (collate_char_pri_table[ch].pri);
+
+	match = largesearch(table, ch);
+	if (match != NULL)
+		return (match->pri.pri);
+
+	return (NULL);
+}
+
 /*
- * __collate_equiv_value returns the primary collation value for the given
- * collating symbol specified by str and len.  Zero or negative is return
- * if the collating symbol was not found.  (Use by the bracket code in TRE.)
+ * __collate_equiv_wchar compares two collating symbols for equivalency based on
+ * the weights.  Zero is returned if they are not considered equivalent,
+ * non-zero otherwise.  The insensitive_cmp parameter dictates whether we only
+ * examine based on the first-order weight, or all of the way to the end.  The
+ * first-order weight will be the same for all cases and accentuation of a
+ * letter, for instance, and shouldn't be used unless it's a case-insensitive
+ * equivalence class.
+ * (Used by the bracket code in TRE.)
  */
 __private_extern__ int
+__collate_equiv_wchar(locale_t loc, wchar_t lch, wchar_t rch,
+    int insensitive_cmp)
+{
+	struct xlocale_collate *table;
+	const int32_t *lpri, *rpri;
+	int count;
+
+	/* POSIX locale */
+	if (XLOCALE_COLLATE(loc)->__collate_load_error) {
+		if (lch > UCHAR_MAX || rch > UCHAR_MAX)
+			return (-1);
+		if (insensitive_cmp) {
+			if (!iswlower_l(lch, loc))
+				lch = towlower_l(lch, loc);
+			if (!iswlower_l(rch, loc))
+				rch = towlower_l(rch, loc);
+		}
+		return (lch == rch);
+	}
+
+	table = XLOCALE_COLLATE(loc);
+	lpri = __collate_pri_for(loc, lch);
+	if (lpri == NULL)
+		return (0);
+
+	rpri = __collate_pri_for(loc, rch);
+	if (rpri == NULL)
+		return (0);
+
+	/*
+	 * At face value, if the first-order weights aren't identical then we're
+	 * definitely not even remotely equivalent.
+	 */
+	if (lpri[0] != rpri[0])
+		return (0);
+
+	count = table->info->directive_count;
+	if (insensitive_cmp || count == 1)
+		return (1);
+
+	for (int i = 1; i < count - 1; i++) {
+		const int32_t *sleft, *sright;
+		int32_t cmpleft, cmpright;
+
+		sleft = sright = NULL;
+		if ((lpri[i] & COLLATE_SUBST_PRIORITY) != 0) {
+			sleft = lookup_substsearch(table, lpri[i], i);
+			assert(sleft != NULL);
+
+			cmpleft = *sleft;
+		} else {
+			cmpleft = lpri[i];
+		}
+
+		if ((rpri[i] & COLLATE_SUBST_PRIORITY) != 0) {
+			sright = lookup_substsearch(table, rpri[i], i);
+			assert(sright != NULL);
+
+			cmpright = *sright;
+		} else {
+			cmpright = rpri[i];
+		}
+
+		if (cmpleft != cmpright)
+			return (0);
+	}
+	return (1);
+}
+
+/*
+ * This is the meaty part of wcsxfrm & strxfrm.  Note that it does
+ * NOT NULL terminate.  That is left to the caller.
+ */
+__private_extern__ size_t
+_collate_wxfrm(struct xlocale_collate *table, const wchar_t *src, wchar_t *xf,
+    size_t room)
+{
+	int		pri;
+	int		len;
+	const wchar_t	*t;
+	wchar_t		*tr = NULL;
+	int		direc;
+	int		pass;
+	const int32_t 	*state;
+	size_t		want = 0;
+	size_t		need = 0;
+	int		ndir = table->info->directive_count;
+
+	assert(src);
+
+#ifdef __APPLE__
+	for (pass = 0; pass < ndir; pass++) {
+#else
+	for (pass = 0; pass <= ndir; pass++) {
+#endif
+
+		state = NULL;
+
+		if (pass != 0) {
+			/* insert level separator from the previous pass */
+			if (room) {
+				*xf++ = 1;
+				room--;
+			}
+			want++;
+		}
+
+#ifdef __APPLE__
+		direc = table->info->directive[pass];
+#else
+		/* special pass for undefined */
+		if (pass == ndir) {
+			direc = DIRECTIVE_FORWARD | DIRECTIVE_UNDEFINED;
+		} else {
+			direc = table->info->directive[pass];
+		}
+#endif
+
+		t = src;
+
+		if (direc & DIRECTIVE_BACKWARD) {
+			wchar_t *bp, *fp, c;
+			free(tr);
+			if ((tr = wcsdup(t)) == NULL) {
+				errno = ENOMEM;
+				goto fail;
+			}
+			bp = tr;
+			fp = tr + wcslen(tr) - 1;
+			while (bp < fp) {
+				c = *bp;
+				*bp++ = *fp;
+				*fp-- = c;
+			}
+			t = (const wchar_t *)tr;
+		}
+
+		if (direc & DIRECTIVE_POSITION) {
+			while (*t || state) {
+				_collate_lookup(table, t, &len, &pri, pass, &state);
+				t += len;
+				if (pri <= 0) {
+					if (pri < 0) {
+						errno = EINVAL;
+						goto fail;
+					}
+					state = NULL;
+					pri = COLLATE_MAX_PRIORITY;
+				}
+				if (room) {
+					*xf++ = pri;
+					room--;
+				}
+				want++;
+				need = want;
+			}
+		} else {
+			while (*t || state) {
+				_collate_lookup(table, t, &len, &pri, pass, &state);
+				t += len;
+				if (pri <= 0) {
+					if (pri < 0) {
+						errno = EINVAL;
+						goto fail;
+					}
+					state = NULL;
+					continue;
+				}
+				if (room) {
+					*xf++ = pri;
+					room--;
+				}
+				want++;
+				need = want;
+			}
+		}
+	}
+	free(tr);
+	return (need);
+
+fail:
+#ifdef __APPLE__
+	if (tr != NULL) {
+		int serrno = errno;
+
+		free(tr);
+		errno = serrno;
+	}
+#else
+	free(tr);
+#endif
+	return ((size_t)(-1));
+}
+
+/*
+ * In the non-POSIX case, we transform each character into a string of
+ * characters representing the character's priority.  Since char is usually
+ * signed, we are limited by 7 bits per byte.  To avoid zero, we need to add
+ * XFRM_OFFSET, so we can't use a full 7 bits.  For simplicity, we choose 6
+ * bits per byte.
+ *
+ * It turns out that we sometimes have real priorities that are
+ * 31-bits wide.  (But: be careful using priorities where the high
+ * order bit is set -- i.e. the priority is negative.  The sort order
+ * may be surprising!)
+ *
+ * TODO: This would be a good area to optimize somewhat.  It turns out
+ * that real prioririties *except for the last UNDEFINED pass* are generally
+ * very small.  We need the localedef code to precalculate the max
+ * priority for us, and ideally also give us a mask, and then we could
+ * severely limit what we expand to.
+ */
+#define	XFRM_BYTES	6
+#define	XFRM_OFFSET	('0')	/* make all printable characters */
+#define	XFRM_SHIFT	6
+#define	XFRM_MASK	((1 << XFRM_SHIFT) - 1)
+#define	XFRM_SEP	('.')	/* chosen to be less than XFRM_OFFSET */
+
+static int
+xfrm(struct xlocale_collate *table, unsigned char *p, int pri, int pass)
+{
+	/* we use unsigned to ensure zero fill on right shift */
+	uint32_t val = (uint32_t)table->info->pri_count[pass];
+	int nc = 0;
+
+	while (val) {
+		*p = (pri & XFRM_MASK) + XFRM_OFFSET;
+		pri >>= XFRM_SHIFT;
+		val >>= XFRM_SHIFT;
+		p++;
+		nc++;
+	}
+	return (nc);
+}
+
+__private_extern__ size_t
+_collate_sxfrm(struct xlocale_collate *table, const wchar_t *src, char *xf,
+    size_t room)
+{
+	int		pri;
+	int		len;
+	const wchar_t	*t;
+	wchar_t		*tr = NULL;
+	int		direc;
+	int		pass;
+	const int32_t 	*state;
+	size_t		want = 0;
+	size_t		need = 0;
+	int		b;
+	uint8_t		buf[XFRM_BYTES];
+	int		ndir = table->info->directive_count;
+
+	assert(src);
+
+#ifdef __APPLE__
+	for (pass = 0; pass < ndir; pass++) {
+#else
+	for (pass = 0; pass <= ndir; pass++) {
+#endif
+
+		state = NULL;
+
+		if (pass != 0) {
+			/* insert level separator from the previous pass */
+			if (room) {
+				*xf++ = XFRM_SEP;
+				room--;
+			}
+			want++;
+		}
+
+#ifdef __APPLE__
+		direc = table->info->directive[pass];
+#else
+		/* special pass for undefined */
+		if (pass == ndir) {
+			direc = DIRECTIVE_FORWARD | DIRECTIVE_UNDEFINED;
+		} else {
+			direc = table->info->directive[pass];
+		}
+#endif
+
+		t = src;
+
+		if (direc & DIRECTIVE_BACKWARD) {
+			wchar_t *bp, *fp, c;
+			free(tr);
+			if ((tr = wcsdup(t)) == NULL) {
+				errno = ENOMEM;
+				goto fail;
+			}
+			bp = tr;
+			fp = tr + wcslen(tr) - 1;
+			while (bp < fp) {
+				c = *bp;
+				*bp++ = *fp;
+				*fp-- = c;
+			}
+			t = (const wchar_t *)tr;
+		}
+
+		if (direc & DIRECTIVE_POSITION) {
+			while (*t || state) {
+
+				_collate_lookup(table, t, &len, &pri, pass, &state);
+				t += len;
+				if (pri <= 0) {
+					if (pri < 0) {
+						errno = EINVAL;
+						goto fail;
+					}
+					state = NULL;
+					pri = COLLATE_MAX_PRIORITY;
+				}
+
+				b = xfrm(table, buf, pri, pass);
+				want += b;
+				if (room) {
+					while (b) {
+						b--;
+						if (room) {
+							*xf++ = buf[b];
+							room--;
+						}
+					}
+				}
+				need = want;
+			}
+		} else {
+			while (*t || state) {
+				_collate_lookup(table, t, &len, &pri, pass, &state);
+				t += len;
+				if (pri <= 0) {
+					if (pri < 0) {
+						errno = EINVAL;
+						goto fail;
+					}
+					state = NULL;
+					continue;
+				}
+
+				b = xfrm(table, buf, pri, pass);
+				want += b;
+				if (room) {
+
+					while (b) {
+						b--;
+						if (room) {
+							*xf++ = buf[b];
+							room--;
+						}
+					}
+				}
+				need = want;
+			}
+		}
+	}
+	free(tr);
+	return (need);
+
+fail:
+#ifdef __APPLE__
+	if (tr != NULL) {
+		int serrno = errno;
+
+		free(tr);
+		errno = serrno;
+	}
+#else
+	free(tr);
+#endif
+	return ((size_t)(-1));
+}
+
+/*
+ * __collate_equiv_value returns the primary collation value for the given
+ * collating symbol specified by str and len.  Zero is returned if the collating
+ * symbol was not found.  (Used by the bracket code in TRE.)
+ */
+__private_extern__ wchar_t
 __collate_equiv_value(locale_t loc, const wchar_t *str, size_t len)
 {
-	int e;
+	struct xlocale_collate *table;
+#ifdef __APPLE__
+	const int32_t *pri;
+#else
+	int32_t *pri;
+#endif
 
 	if (len < 1 || len >= COLLATE_STR_LEN)
-		return -1;
+		return 0;
 
 	/* POSIX locale */
 	if (XLOCALE_COLLATE(loc)->__collate_load_error)
-		return (len == 1 && *str <= UCHAR_MAX) ? *str : -1;
+		return (len == 1 && *str <= UCHAR_MAX) ? *str : 0;
+	table = XLOCALE_COLLATE(loc);
 
 	if (len == 1) {
-		e = -1;
-		if (*str <= UCHAR_MAX)
-			e = collate_char_pri_table[*str].pri[0];
-		else if (collate_info->large_count > 0) {
-			collate_large_t *match;
-			match = largesearch(*str, loc);
-			if (match)
-				e = match->pri.pri[0];
-		}
-		if (e == 0)
-			return IGNORE_EQUIV_CLASS;
-		return e > 0 ? e : 0;
+		pri = __collate_pri_for(loc, *str);
+		if (pri != NULL)
+			return (*str);
+		return (0);
 	}
 	if (collate_info->chain_count > 0) {
 		wchar_t name[COLLATE_STR_LEN];
@@ -1287,12 +1816,11 @@ __collate_equiv_value(locale_t loc, const wchar_t *str, size_t len)
 
 		wcsncpy(name, str, len);
 		name[len] = 0;
-		match = chainsearch(name, &ll, loc);
+		match = chainsearch(table, name, &ll);
 		if (match) {
-			e = match->pri[0];
-			if (e == 0)
-				return IGNORE_EQUIV_CLASS;
-			return e < 0 ? -e : e;
+			if (match->pri[0] != 0)
+				return (*str);
+			return (0);
 		}
 	}
 	return 0;
