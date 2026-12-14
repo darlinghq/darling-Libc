@@ -21,3 +21,4 @@ _wait$NOCANCEL$UNIX2003 _wait$NOCANCEL
 _waitpid$NOCANCEL$UNIX2003 _waitpid$NOCANCEL
 _fprintf _fprintf$LDBL128
 _strtold _strtold$LDBL128
+___strtodg$UNIX2003 ___strtodg
