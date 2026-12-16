@@ -38,6 +38,9 @@ __FBSDID("$FreeBSD: src/lib/libc/stdlib/realpath.c,v 1.20 2003/05/28 08:23:01 fj
 #include <sys/mount.h>
 
 #include <errno.h>
+#if defined(VARIANT_DARWINEXTSN) && __DARWIN_UNIX03
+#include <fcntl.h>
+#endif
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -70,6 +73,43 @@ extern const struct attrlist _rp_alist;
 #endif /* BUILDING_VARIANT */
 
 extern char * __private_getcwd(char *, size_t, int);
+
+#if defined(VARIANT_DARWINEXTSN) && __DARWIN_UNIX03
+extern int __open_nocancel(const char *, int, mode_t);
+extern int __fcntl_nocancel(int, int, void *);
+extern int __close_nocancel(int);
+
+static int
+_rp_can_use_getpath(const char *path)
+{
+	const char *p = path;
+
+	for (;;) {
+		while (*p == '/')
+			p++;
+		if (*p == '\0')
+			return (1);
+		if (p[0] == '.' && p[1] == '.' && (p[2] == '/' || p[2] == '\0'))
+			return (0);
+		while (*p != '\0' && *p != '/')
+			p++;
+	}
+}
+
+static int
+_rp_ends_with_slash_or_dot(const char *path)
+{
+	size_t len = strlen(path);
+
+	if (len == 0)
+		return (0);
+	if (path[len - 1] == '/')
+		return (1);
+	if (path[len - 1] == '.' && (len == 1 || path[len - 2] == '/'))
+		return (1);
+	return (0);
+}
+#endif /* VARIANT_DARWINEXTSN && __DARWIN_UNIX03 */
 
 /*
  * char *realpath(const char *path, char resolved[PATH_MAX]);
@@ -115,20 +155,52 @@ realpath(const char *path, char inresolved[PATH_MAX])
 	} else {
 	    resolved = inresolved;
 	}
-	if (!rootdev_inited) {
-		rootdev_inited = 1;
-		if (stat("/", &sb) < 0) {
-error_return:
-			if (!inresolved) {
-				int e = errno;
-				free(resolved);
-				errno = e;
-			}
-			return (NULL);
-		}
-		rootdev = sb.st_dev;
+	if (path[0] == '/' && path[1] == '\0') {
+		resolved[0] = '/';
+		resolved[1] = '\0';
+		return (resolved);
 	}
 	serrno = errno;
+#if defined(VARIANT_DARWINEXTSN) && __DARWIN_UNIX03
+	if ((path[0] == '/' ? strnlen(path + 1, PATH_MAX) : strnlen(path, PATH_MAX)) >= PATH_MAX) {
+		errno = ENAMETOOLONG;
+		goto error_return;
+	}
+	/*
+	 * Fast path for Darwin UNIX03 / $DARWIN_EXTSN: avoid component-by-component
+	 * lstat() + readlink() + statfs() walks when a single stat() + F_GETPATH
+	 * resolves an existing file or directory cleanly. Fall back to the walk on
+	 * errors or '..' components so ENOENT resolved-buffer semantics,
+	 * deep symlinks, and vchroot boundary rules match exactly.
+	 */
+	if (_rp_can_use_getpath(path) && stat(path, &sb) == 0 &&
+	    (S_ISDIR(sb.st_mode) ||
+	    (S_ISREG(sb.st_mode) && !_rp_ends_with_slash_or_dot(path)))) {
+		int fd = __open_nocancel(path, O_RDONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC, 0);
+		if (fd >= 0) {
+			int err = __fcntl_nocancel(fd, F_GETPATH, resolved);
+			__close_nocancel(fd);
+			if (err == 0 && resolved[0] == '/') {
+				struct stat pt;
+				size_t len = strlen(resolved);
+				if (len > 1 && resolved[len - 1] == '/')
+					resolved[len - 1] = '\0';
+				if (stat(resolved, &pt) == 0 &&
+				    sb.st_dev == pt.st_dev && sb.st_ino == pt.st_ino) {
+					errno = serrno;
+					return (resolved);
+				}
+			}
+		}
+	}
+	errno = serrno;
+#endif /* VARIANT_DARWINEXTSN && __DARWIN_UNIX03 */
+	if (!rootdev_inited) {
+		rootdev_inited = 1;
+		if (stat("/", &sb) < 0)
+			goto error_return;
+		rootdev = sb.st_dev;
+	}
 	symlinks = 0;
 	if (path[0] == '/') {
 		resolved[0] = '/';
@@ -236,6 +308,7 @@ error_return:
 			dev = attrs.dev;
 			inode = attrs.id.fid_objno;
 		} else if (errno == ENOTSUP || errno == EINVAL) {
+			errno = serrno;
 			if ((useattrs = lstat(resolved, &sb)) == 0) {
 				islink = S_ISLNK(sb.st_mode);
 				dev = sb.st_dev;
@@ -264,7 +337,9 @@ error_return:
 			 * and inode numbers.
 			 */
 			lastdev = dev;
-			if (statfs(resolved, &sfs) == 0 && lstat(sfs.f_mntonname, &sb) == 0 && dev == sb.st_dev && inode == sb.st_ino) {
+			if (useattrs && !islink &&
+			    strcmp((const char *)&attrs.name + attrs.name.attr_dataoffset, next_token) != 0 &&
+			    statfs(resolved, &sfs) == 0 && lstat(sfs.f_mntonname, &sb) == 0 && dev == sb.st_dev && inode == sb.st_ino) {
 				/*
 				 * However, it's possible that the mountpoint
 				 * path matches, even though it isn't the real
@@ -377,5 +452,14 @@ error_return:
 	 */
 	if (resolved_len > 1 && resolved[resolved_len - 1] == '/')
 		resolved[resolved_len - 1] = '\0';
+	errno = serrno;
 	return (resolved);
+
+error_return:
+	if (!inresolved) {
+		int e = errno;
+		free(resolved);
+		errno = e;
+	}
+	return (NULL);
 }
