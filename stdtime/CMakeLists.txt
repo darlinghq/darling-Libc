@@ -3,7 +3,7 @@ project(libc-stdtime)
 cmake_minimum_required(VERSION 3.13)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99 -include stdbool.h")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/../fbsdcompat/_fbsd_compat_.h")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -include \"${CMAKE_CURRENT_SOURCE_DIR}/../fbsdcompat/_fbsd_compat_.h\"")
 
 # Darling: read the zones from /usr/share/zoneinfo. macOS keeps them in
 # /var/db/timezone/zoneinfo; Darling's install layout links that path to

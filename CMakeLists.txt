@@ -22,7 +22,7 @@ add_definitions(
 )
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -nostdinc -fPIC -w ")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/darling/include/weak_reference.h")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -include \"${CMAKE_CURRENT_SOURCE_DIR}/darling/include/weak_reference.h\"")
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -nostdlib -Wl,-bind_at_load")
 
 include_directories(
@@ -180,7 +180,7 @@ if (libc_intel_archs)
 	set(libc_intel_variant_targets libc-gen_pre1050 libc-gen_noinode64 libc-sys_noinode64)
 	darling_arch_flags(libc_intel_arch_flags ${libc_intel_archs})
 	set_property(TARGET ${libc_intel_variant_targets} APPEND_STRING PROPERTY
-		COMPILE_FLAGS " -B ${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/misc/ ${libc_intel_arch_flags}")
+		COMPILE_FLAGS " -B \"${CMAKE_BINARY_DIR}/src/external/cctools-port/cctools/misc/\" ${libc_intel_arch_flags}")
 	foreach (tgt IN LISTS libc_intel_variant_targets)
 		add_dependencies(${tgt} lipo)
 		list(APPEND libc_intel_variant_objects $<TARGET_OBJECTS:${tgt}>)
@@ -264,7 +264,7 @@ add_circular(system_c FAT PPC
 		corecrypto
 		system_trace
 	LINK_FLAGS
-		"-Wl,-alias_list,${CMAKE_CURRENT_SOURCE_DIR}/xcodescripts/alias.list"
+		"\"-Wl,-alias_list,${CMAKE_CURRENT_SOURCE_DIR}/xcodescripts/alias.list\""
 )
 #target_link_libraries(system_c system_kernel system_m macho system_malloc platform system_blocks system_pthread compiler_rt)
 #make_fat(system_c)
