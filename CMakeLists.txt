@@ -61,6 +61,7 @@ if (TARGET_i386)
 	list(APPEND libc_ppc_object_libs
 		libc-stdio_legacy libc-compat_legacy libc-stdlib_legacy libc-stdtime_legacy libc-gen_legacy
 		libc-string_legacy libc-gdtoa_legacy libc-regex_legacy libc-locale_legacy libc-net_legacy
+		libc-sys_legacy
 		libc-gen_pre1050 libc-gen_noinode64 libc-sys_noinode64)
 endif ()
 set(DARLING_PPC_OBJECT_TARGETS ${libc_ppc_object_libs})
@@ -103,6 +104,7 @@ if (TARGET_i386)
 			libc-regex_legacy
 			libc-locale_legacy
 			libc-net_legacy
+			libc-sys_legacy
 			libc-i386
 		APPEND_STRING PROPERTY COMPILE_FLAGS
 			" -arch i386"
@@ -118,6 +120,7 @@ else (TARGET_i386)
 	add_library(libc-regex_legacy OBJECT darling/src/empty.c)
 	add_library(libc-locale_legacy OBJECT darling/src/empty.c)
 	add_library(libc-net_legacy OBJECT darling/src/empty.c)
+	add_library(libc-sys_legacy OBJECT darling/src/empty.c)
 	add_library(libc-i386 OBJECT darling/src/empty.c)
 endif (TARGET_i386)
 
@@ -242,6 +245,7 @@ add_circular(system_c FAT PPC
 	$<TARGET_OBJECTS:libc-regex_legacy>
 	$<TARGET_OBJECTS:libc-locale_legacy>
 	$<TARGET_OBJECTS:libc-net_legacy>
+	$<TARGET_OBJECTS:libc-sys_legacy>
 	STRONG_SIBLINGS
 		platform
 	SIBLINGS
