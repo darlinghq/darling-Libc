@@ -197,8 +197,8 @@ set(DYLIB_INSTALL_NAME "/usr/lib/system/libsystem_c.dylib")
 add_circular(system_c FAT PPC
 	PPC_OBJECT_LIBRARIES ${libc_ppc_object_libs}
 	PPC_SIBLINGS system_kernel platform
-	# names of the functions that the headers of the ppc compile give their 10.4 and 10.5 variants (the long
-	# double variants have no different implementation here: a long double is not converted)
+	# names of the functions that the headers of the ppc compile give their 10.4 and 10.5 variants (the ppc
+	# slice uses 128-bit IBM double-double long double, so the $LDBL128 aliases point straight to them)
 	PPC_LINK_OPTIONS -alias_list ${CMAKE_CURRENT_SOURCE_DIR}/ppc-aliases.txt
 	OBJECTS
 	$<TARGET_OBJECTS:libc-db>
