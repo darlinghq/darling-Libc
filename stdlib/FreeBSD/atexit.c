@@ -75,6 +75,17 @@ static pthread_mutex_t atexit_mutex = PTHREAD_MUTEX_INITIALIZER;
 #define _MUTEX_LOCK(x)		if (__isthreaded) _pthread_mutex_lock(x)
 #define _MUTEX_UNLOCK(x)	if (__isthreaded) _pthread_mutex_unlock(x)
 
+#if defined(DARLING) && defined(__arm64__) && !__has_feature(ptrauth_calls)
+// Darling runs arm64e code inside a plain-arm64 libsystem_c. Remove arm64e
+// signature bits before comparing or calling exit handlers registered by it.
+// Matches _objc_darling_strip_signature in darling-objc4/runtime/objc-ptrauth.h.
+static inline uintptr_t
+_libc_darling_strip_signature(uintptr_t ptr)
+{
+	return ptr & 0x00007fffffffffffULL;
+}
+#endif
+
 struct atexit {
 	struct atexit *next;			/* next in list */
 	int ind;				/* next index in this table */
@@ -156,7 +167,11 @@ atexit(void (*func)(void))
 #if defined(__DYNAMIC__) && !TARGET_OS_IPHONE && !TARGET_OS_DRIVERKIT
 	// <rdar://problem/14596032&15173956>
 	struct dl_info info;
-	if (dladdr(func, &info)) {
+	const void *lookup = (const void *)func;
+#if defined(DARLING) && defined(__arm64__) && !__has_feature(ptrauth_calls)
+	lookup = (const void *)_libc_darling_strip_signature((uintptr_t)func);
+#endif
+	if (dladdr(lookup, &info)) {
 		fn.fn_dso = info.dli_fbase;
 	}
 #endif
@@ -212,6 +227,8 @@ __cxa_in_range(const struct __cxa_range_t ranges[],
 	// Strip the pointer so that range checks work.  If we call the pointer, it will
 	// still be signed though.
 	addr = (uintptr_t)__builtin_ptrauth_strip((void*)addr, ptrauth_key_function_pointer);
+#elif defined(DARLING) && defined(__arm64__)
+	addr = _libc_darling_strip_signature(addr);
 #endif
 
 	unsigned int i;
@@ -286,12 +303,25 @@ restart:
 
 			// Call the handler.
 			if (fn_type == ATEXIT_FN_CXA) {
+#if defined(DARLING) && defined(__arm64__) && !__has_feature(ptrauth_calls)
+				((void (*)(void *))_libc_darling_strip_signature((uintptr_t)fn->fn_ptr.cxa_func))(fn->fn_arg);
+#else
 				fn->fn_ptr.cxa_func(fn->fn_arg);
+#endif
 			} else if (fn_type == ATEXIT_FN_STD) {
+#if defined(DARLING) && defined(__arm64__) && !__has_feature(ptrauth_calls)
+				((void (*)(void))_libc_darling_strip_signature((uintptr_t)fn->fn_ptr.std_func))();
+#else
 				fn->fn_ptr.std_func();
+#endif
 #ifdef __BLOCKS__
 			} else if (fn_type == ATEXIT_FN_BLK) {
+#if defined(DARLING) && defined(__arm64__) && !__has_feature(ptrauth_calls)
+				struct Block_layout *bl = (struct Block_layout *)fn->fn_ptr.block;
+				((void (*)(void *))_libc_darling_strip_signature((uintptr_t)bl->invoke))(bl);
+#else
 				fn->fn_ptr.block();
+#endif
 #endif // __BLOCKS__
 			}
 
