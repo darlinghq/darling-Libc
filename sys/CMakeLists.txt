@@ -35,24 +35,24 @@ add_darling_object_library(libc-sys ${sys_sources})
 
 # ***
 # No-INODE64 variants
-# ARM64 only supports 64-bit inodes, so this variant is for the Intel slices only
+# ARM64 only supports 64-bit inodes, so this variant is for the Intel and PowerPC slices only
 # ***
-if (TARGET_i386 OR TARGET_x86_64)
+if (TARGET_i386 OR TARGET_x86_64 OR DARLING_PPC)
 set(sys-noinode64_sources statx_np.c)
-add_library(libc-sys_noinode64 OBJECT ${sys-noinode64_sources})
+add_library(libc-sys_noinode64 OBJECT EXCLUDE_FROM_ALL ${sys-noinode64_sources})
 if (DARLING_PPC)
 	darling_ppc_object_library(libc-sys_noinode64)
 endif ()
 SET_TARGET_PROPERTIES(libc-sys_noinode64 PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -U__DARWIN_64_BIT_INO_T -DVARIANT_INODE32 -DBUILDING_VARIANT -D_DARWIN_NO_64_BIT_INODE")
-endif (TARGET_i386 OR TARGET_x86_64)
+endif (TARGET_i386 OR TARGET_x86_64 OR DARLING_PPC)
 
 # ***
-# Legacy i386 variants
+# Legacy i386 and PowerPC variants
 #
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	# These take the old structures with 16-bit IDs. The functions with the current ones are in libsystem_kernel.
 	set(sys-legacy_sources msgctl.c semctl.c shmctl.c)
-	add_library(libc-sys_legacy OBJECT ${sys-legacy_sources})
+	add_library(libc-sys_legacy OBJECT EXCLUDE_FROM_ALL ${sys-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-sys_legacy)
 	endif ()
@@ -63,7 +63,7 @@ if (TARGET_i386)
 	SET_SOURCE_FILES_PROPERTIES(msgctl.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_MSGCTL -DKERNEL -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -D_LIBC_NO_FEATURE_VERIFICATION=1")
 	SET_SOURCE_FILES_PROPERTIES(semctl.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_SEMCTL -DKERNEL -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -D_LIBC_NO_FEATURE_VERIFICATION=1")
 	SET_SOURCE_FILES_PROPERTIES(shmctl.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_SHMCTL -DKERNEL -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -D_LIBC_NO_FEATURE_VERIFICATION=1")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
 
 add_library(libc-sys_dyld OBJECT gettimeofday.c crt_externs.c sigaction.c)
 SET_TARGET_PROPERTIES(libc-sys_dyld PROPERTIES COMPILE_FLAGS "-UBUILDING_VARIANT -DVARIANT_DYLD -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN")

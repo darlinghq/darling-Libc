@@ -44,13 +44,13 @@ SET_TARGET_PROPERTIES(libc-compat_cancelable PROPERTIES
 # Legacy variants
 # ***
 
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(compat-legacy_sources FreeBSD/creat.c FreeBSD/killpg.c)
-	add_library(libc-compat_legacy OBJECT ${compat-legacy_sources})
+	add_library(libc-compat_legacy OBJECT EXCLUDE_FROM_ALL ${compat-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-compat_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-compat_legacy PROPERTIES
 		COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY;_NONSTD_SOURCE"
 		COMPILE_FLAGS "-U__DARWIN_NON_CANCELABLE -U__DARWIN_UNIX03 -U_DARWIN_C_SOURCE -U_POSIX_C_SOURCE")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)

@@ -42,14 +42,14 @@ endif ()
 SET_TARGET_PROPERTIES(libc-net_cancelable PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -DBUILDING_VARIANT -DVARIANT_CANCELABLE -U__DARWIN_NON_CANCELABLE=1")
 
 # ***
-# Legacy i386 variants
+# Legacy i386 and PowerPC variants
 #
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(net-legacy_sources FreeBSD/recv.c FreeBSD/send.c)
-	add_library(libc-net_legacy OBJECT ${net-legacy_sources})
+	add_library(libc-net_legacy OBJECT EXCLUDE_FROM_ALL ${net-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-net_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-net_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T -D_DARWIN_NO_64_BIT_INODE")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)

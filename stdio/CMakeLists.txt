@@ -142,20 +142,20 @@ add_darling_object_library(libc-stdio ${stdio_sources})
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -U_DARWIN_C_SOURCE -U_POSIX_C_SOURCE")
 
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(stdio-legacy_sources
 		 FreeBSD/fopen.c FreeBSD/fdopen.c
 		FreeBSD/fputs.c FreeBSD/tempnam.c
 		FreeBSD/freopen.c FreeBSD/fwrite.c)
 
-	add_library(libc-stdio_legacy OBJECT ${stdio-legacy_sources})
+	add_library(libc-stdio_legacy OBJECT EXCLUDE_FROM_ALL ${stdio-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-stdio_legacy)
 	endif ()
 	# the legacy names are the plain ones: the DARWIN_EXTSN names belong to the library without a variant
 	set(PPC_OBJECT_OPTIONS_libc-stdio_legacy -U_DARWIN_C_SOURCE -DDEFFILEMODE=0666) # (the mode of fopen(), which is hidden without _DARWIN_C_SOURCE)
 	SET_TARGET_PROPERTIES(libc-stdio_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
 
 # ***
 # DARWIN_EXTSN variants

@@ -78,16 +78,16 @@ SET_SOURCE_FILES_PROPERTIES(FreeBSD/wcsftime.c PROPERTIES COMPILE_FLAGS "${CMAKE
 add_darling_object_library(libc-locale ${locale_sources})
 
 # Legacy variant
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(locale-legacy_sources
 		FreeBSD/wcsftime.c)
-	add_library(libc-locale_legacy OBJECT ${locale-legacy_sources})
+	add_library(libc-locale_legacy OBJECT EXCLUDE_FROM_ALL ${locale-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-locale_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-locale_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
 
 if (NOT DARLING_NO_EXECUTABLES)
 	install(DIRECTORY ../darling/assets/locale DESTINATION libexec/darling/usr/share)

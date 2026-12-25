@@ -66,8 +66,8 @@ endif ()
 make_fat(libc-gdtoa_dyld)
 
 # Legacy variant (pre-UNIX2003 names)
-if (TARGET_i386)
-	add_library(libc-gdtoa_legacy OBJECT
+if (TARGET_i386 OR DARLING_PPC)
+	add_library(libc-gdtoa_legacy OBJECT EXCLUDE_FROM_ALL
 		FreeBSD/gdtoa-strtod.c
 		FreeBSD/gdtoa-strtof.c
 		${gdtoa_parse_sources})
@@ -78,4 +78,4 @@ if (TARGET_i386)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-gdtoa_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
