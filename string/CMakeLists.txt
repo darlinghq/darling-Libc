@@ -76,15 +76,15 @@ SET_SOURCE_FILES_PROPERTIES(FreeBSD/strerror.c PROPERTIES COMPILE_FLAGS "${CMAKE
 add_darling_object_library(libc-string ${string_sources})
 
 # Legacy variant
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(string-legacy_sources
 		FreeBSD/strerror.c)
-	add_library(libc-string_legacy OBJECT ${string-legacy_sources})
+	add_library(libc-string_legacy OBJECT EXCLUDE_FROM_ALL ${string-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-string_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-string_legacy PROPERTIES COMPILE_FLAGS "-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T -D_DARWIN_NO_64_BIT_INODE")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
 
 # DYLD variant
 add_library(libc-string_dyld OBJECT

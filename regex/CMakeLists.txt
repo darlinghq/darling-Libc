@@ -24,13 +24,13 @@ SET_SOURCE_FILES_PROPERTIES(TRE/lib/regcomp.c PROPERTIES COMPILE_FLAGS "${CMAKE_
 add_darling_object_library(libc-regex ${regex_sources})
 
 # Legacy variant
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(regex-legacy_sources
 		TRE/lib/regcomp.c)
-	add_library(libc-regex_legacy OBJECT ${regex-legacy_sources})
+	add_library(libc-regex_legacy OBJECT EXCLUDE_FROM_ALL ${regex-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-regex_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-regex_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)

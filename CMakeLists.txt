@@ -56,8 +56,8 @@ set(libc_ppc_object_libs
 	libc-posix1e libc-nls libc-net libc-net_cancelable libc-locale libc-darwin
 	libc-stdlib_psort_r)
 # The legacy variants of the i386 slice (the pre-UNIX2003, pre-1050 and 32-bit inode names of Mac OS X 10.4 and
-# 10.5), which the ppc slice mirrors: they exist when the i386 slice is built
-if (TARGET_i386)
+# 10.5), which the ppc slice mirrors
+if (TARGET_i386 OR DARLING_PPC)
 	list(APPEND libc_ppc_object_libs
 		libc-stdio_legacy libc-compat_legacy libc-stdlib_legacy libc-stdtime_legacy libc-gen_legacy
 		libc-string_legacy libc-gdtoa_legacy libc-regex_legacy libc-locale_legacy libc-net_legacy
@@ -90,6 +90,7 @@ add_subdirectory(locale)
 add_subdirectory(darwin)
 add_subdirectory(libdarwin)
 
+set(libc_i386_legacy_objects "")
 if (TARGET_i386)
 	add_subdirectory(i386)
 	set_property (
@@ -109,18 +110,20 @@ if (TARGET_i386)
 		APPEND_STRING PROPERTY COMPILE_FLAGS
 			" -arch i386"
 	)
+	set(libc_i386_legacy_objects
+		$<TARGET_OBJECTS:libc-stdio_legacy>
+		$<TARGET_OBJECTS:libc-compat_legacy>
+		$<TARGET_OBJECTS:libc-stdlib_legacy>
+		$<TARGET_OBJECTS:libc-stdtime_legacy>
+		$<TARGET_OBJECTS:libc-gen_legacy>
+		$<TARGET_OBJECTS:libc-string_legacy>
+		$<TARGET_OBJECTS:libc-gdtoa_legacy>
+		$<TARGET_OBJECTS:libc-regex_legacy>
+		$<TARGET_OBJECTS:libc-locale_legacy>
+		$<TARGET_OBJECTS:libc-net_legacy>
+		$<TARGET_OBJECTS:libc-sys_legacy>
+	)
 else (TARGET_i386)
-	add_library(libc-stdio_legacy OBJECT darling/src/empty.c)
-	add_library(libc-compat_legacy OBJECT darling/src/empty.c)
-	add_library(libc-stdlib_legacy OBJECT darling/src/empty.c)
-	add_library(libc-stdtime_legacy OBJECT darling/src/empty.c)
-	add_library(libc-gen_legacy OBJECT darling/src/empty.c)
-	add_library(libc-string_legacy OBJECT darling/src/empty.c)
-	add_library(libc-gdtoa_legacy OBJECT darling/src/empty.c)
-	add_library(libc-regex_legacy OBJECT darling/src/empty.c)
-	add_library(libc-locale_legacy OBJECT darling/src/empty.c)
-	add_library(libc-net_legacy OBJECT darling/src/empty.c)
-	add_library(libc-sys_legacy OBJECT darling/src/empty.c)
 	add_library(libc-i386 OBJECT darling/src/empty.c)
 endif (TARGET_i386)
 
@@ -235,17 +238,7 @@ add_circular(system_c FAT PPC
 	$<TARGET_OBJECTS:libc-x86_64>
 	# libkqueue state is owned by system_kernel.
 	$<TARGET_OBJECTS:libc-darwin>
-	$<TARGET_OBJECTS:libc-stdio_legacy>
-	$<TARGET_OBJECTS:libc-compat_legacy>
-	$<TARGET_OBJECTS:libc-stdlib_legacy>
-	$<TARGET_OBJECTS:libc-stdtime_legacy>
-	$<TARGET_OBJECTS:libc-gen_legacy>
-	$<TARGET_OBJECTS:libc-string_legacy>
-	$<TARGET_OBJECTS:libc-gdtoa_legacy>
-	$<TARGET_OBJECTS:libc-regex_legacy>
-	$<TARGET_OBJECTS:libc-locale_legacy>
-	$<TARGET_OBJECTS:libc-net_legacy>
-	$<TARGET_OBJECTS:libc-sys_legacy>
+	${libc_i386_legacy_objects}
 	STRONG_SIBLINGS
 		platform
 	SIBLINGS

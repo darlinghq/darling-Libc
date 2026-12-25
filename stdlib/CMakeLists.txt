@@ -114,18 +114,18 @@ endif ()
 SET_TARGET_PROPERTIES(libc-stdlib_cancelable PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_CANCELABLE")
 
 # Legacy variant
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(stdlib-legacy_sources FreeBSD/getopt.c FreeBSD/realpath.c
 		FreeBSD/setenv.c FreeBSD/putenv.c
 		FreeBSD/system_legacy.c)
 	# system() of the interface from before the UNIX 2003 change: the plain system symbol
 	SET_SOURCE_FILES_PROPERTIES(FreeBSD/system_legacy.c PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
-	add_library(libc-stdlib_legacy OBJECT ${stdlib-legacy_sources})
+	add_library(libc-stdlib_legacy OBJECT EXCLUDE_FROM_ALL ${stdlib-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-stdlib_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-stdlib_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
 
 # DARWIN_EXTSN variant
 set(stdlib-extsn_sources FreeBSD/realpath.c)

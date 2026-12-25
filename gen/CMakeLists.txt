@@ -173,23 +173,23 @@ set_target_properties(libc-gen_cancelable PROPERTIES COMPILE_FLAGS "-D__DARWIN_N
 
 # ***
 # No-INODE64 variants
-# ARM64 only supports 64-bit inodes, so this variant is for the Intel slices only
+# ARM64 only supports 64-bit inodes, so this variant is for the Intel and PowerPC slices only
 # ***
-if (TARGET_i386 OR TARGET_x86_64)
+if (TARGET_i386 OR TARGET_x86_64 OR DARLING_PPC)
 set(gen-noinode64_sources FreeBSD/seekdir.c FreeBSD/readdir.c FreeBSD/scandir.c FreeBSD/rewinddir.c FreeBSD/telldir.c fts.c FreeBSD/getmntinfo.c FreeBSD/glob.c FreeBSD/opendir.c nftw.c)
-add_library(libc-gen_noinode64 OBJECT ${gen-noinode64_sources})
+add_library(libc-gen_noinode64 OBJECT EXCLUDE_FROM_ALL ${gen-noinode64_sources})
 if (DARLING_PPC)
 	darling_ppc_object_library(libc-gen_noinode64)
 endif ()
 SET_TARGET_PROPERTIES(libc-gen_noinode64 PROPERTIES COMPILE_FLAGS "-U__DARWIN_UNIX03 -U__DARWIN_64_BIT_INO_T -DVARIANT_INODE32 -DBUILDING_VARIANT -D_DARWIN_NO_64_BIT_INODE")
-endif (TARGET_i386 OR TARGET_x86_64)
+endif (TARGET_i386 OR TARGET_x86_64 OR DARLING_PPC)
 
 
 # ***
 # Legacy variants
 # ***
 
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(gen-legacy_sources FreeBSD/clock.c FreeBSD/closedir.c FreeBSD/fnmatch.c
 		FreeBSD/lockf.c FreeBSD/pause.c FreeBSD/popen.c FreeBSD/rewinddir.c
 		FreeBSD/seekdir.c FreeBSD/setmode.c FreeBSD/sleep.c FreeBSD/telldir.c
@@ -197,13 +197,13 @@ if (TARGET_i386)
 		FreeBSD/timezone.c FreeBSD/termios.c FreeBSD/nice.c
 		confstr.c crypt.c nftw.c FreeBSD/opendir.c nanosleep.c)
 
-	add_library(libc-gen_legacy OBJECT ${gen-legacy_sources})
+	add_library(libc-gen_legacy OBJECT EXCLUDE_FROM_ALL ${gen-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-gen_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-gen_legacy PROPERTIES COMPILE_FLAGS
 		"-DBUILDING_VARIANT -DVARIANT_LEGACY -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T -D_DARWIN_NO_64_BIT_INODE")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
 
 # ***
 # DARWIN_EXTSN variants
@@ -221,18 +221,18 @@ SET_TARGET_PROPERTIES(libc-gen_extsn PROPERTIES COMPILE_DEFINITIONS "_DARWIN_UNL
 
 # ***
 # PRE1050 variants
-# ARM64 only supports 1050+ variants, so this is for the Intel slices only
+# ARM64 only supports 1050+ variants, so this is for the Intel and PowerPC slices only
 # ***
 
-if (TARGET_i386 OR TARGET_x86_64)
+if (TARGET_i386 OR TARGET_x86_64 OR DARLING_PPC)
 set(gen-pre1050_sources FreeBSD/daemon.c)
 
-add_library(libc-gen_pre1050 OBJECT ${gen-pre1050_sources})
+add_library(libc-gen_pre1050 OBJECT EXCLUDE_FROM_ALL ${gen-pre1050_sources})
 if (DARLING_PPC)
 	darling_ppc_object_library(libc-gen_pre1050)
 endif ()
 SET_TARGET_PROPERTIES(libc-gen_pre1050 PROPERTIES COMPILE_FLAGS "-DBUILDING_VARIANT -DVARIANT_PRE1050 -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0")
-endif (TARGET_i386 OR TARGET_x86_64)
+endif (TARGET_i386 OR TARGET_x86_64 OR DARLING_PPC)
 
 # ***
 # DYLD variants

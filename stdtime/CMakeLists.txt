@@ -31,14 +31,14 @@ SET_SOURCE_FILES_PROPERTIES(FreeBSD/strptime.c PROPERTIES COMPILE_FLAGS "${CMAKE
 add_darling_object_library(libc-stdtime ${stdtime_sources})
 
 # Legacy variant
-if (TARGET_i386)
+if (TARGET_i386 OR DARLING_PPC)
 	set(stdtime-legacy_sources
 		FreeBSD/localtime.c
 		FreeBSD/strftime.c
 		FreeBSD/strptime.c)
-	add_library(libc-stdtime_legacy OBJECT ${stdtime-legacy_sources})
+	add_library(libc-stdtime_legacy OBJECT EXCLUDE_FROM_ALL ${stdtime-legacy_sources})
 	if (DARLING_PPC)
 		darling_ppc_object_library(libc-stdtime_legacy)
 	endif ()
 	SET_TARGET_PROPERTIES(libc-stdtime_legacy PROPERTIES COMPILE_DEFINITIONS "BUILDING_VARIANT;VARIANT_LEGACY")
-endif (TARGET_i386)
+endif (TARGET_i386 OR DARLING_PPC)
