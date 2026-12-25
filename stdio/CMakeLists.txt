@@ -134,6 +134,8 @@ set_source_files_properties(FreeBSD/fwrite.c PROPERTIES COMPILE_FLAGS "${CMAKE_C
 set_source_files_properties(FreeBSD/tempnam.c PROPERTIES COMPILE_FLAGS "${CMAKE_C_FLAGS} -DLIBC_ALIAS_TEMPNAM")
 
 add_darling_object_library(libc-stdio ${stdio_sources})
+# For libsystem_c only, not the static C library
+add_darling_object_library(libc-stdio_percent_n percent_n_old_sdk.c)
 # PowerPC binaries target Mac OS X <= 10.5 (pre-10.13) and bundle 2000s gnulib/GLib using dynamic %n
 set(PPC_OBJECT_OPTIONS_libc-stdio -DALLOW_DYNAMIC_PERCENT_N)
 #SET_TARGET_PROPERTIES(libc-stdio PROPERTIES COMPILE_DEFINITIONS "VARIANT_DARWINEXTSN")

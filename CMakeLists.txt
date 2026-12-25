@@ -236,6 +236,7 @@ add_circular(system_c FAT PPC
 	$<TARGET_OBJECTS:libc-locale>
 	$<TARGET_OBJECTS:libc-i386>
 	$<TARGET_OBJECTS:libc-x86_64>
+	$<TARGET_OBJECTS:libc-stdio_percent_n>
 	# libkqueue state is owned by system_kernel.
 	$<TARGET_OBJECTS:libc-darwin>
 	${libc_i386_legacy_objects}

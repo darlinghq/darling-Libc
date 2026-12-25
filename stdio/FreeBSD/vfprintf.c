@@ -325,6 +325,16 @@ vfprintf(FILE * __restrict fp, const char * __restrict fmt0, va_list ap)
 #error "BUF must be large enough to format a uintmax_t"
 #endif
 
+#ifndef ALLOW_DYNAMIC_PERCENT_N
+// The answer in the static C library, which dyld links: there is no program there whose SDK could be asked for.
+// libsystem_c has its own definition (stdio/percent_n_old_sdk.c).
+__attribute__((weak, visibility("hidden"))) bool
+__printf_allows_dynamic_percent_n(void)
+{
+	return false;
+}
+#endif
+
 __private_extern__ bool
 __printf_is_memory_read_only(void *addr, size_t __unused size)
 {
@@ -878,7 +888,8 @@ fp_common:
 
 #ifndef ALLOW_DYNAMIC_PERCENT_N
 			if (!static_format_checked) {
-				static_format_checked = __printf_is_memory_read_only((void*)fmt0, strlen(fmt0));
+				static_format_checked = __printf_allows_dynamic_percent_n() ||
+					__printf_is_memory_read_only((void*)fmt0, strlen(fmt0));
 			}
 			if (!static_format_checked) {
 #if OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE && !defined(DARLING_NO_OS_LOG)
