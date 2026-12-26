@@ -95,7 +95,10 @@ void
 arc4random_buf(void *buf, size_t buf_size)
 {
 	arc4_init();
-	ccrng_generate(rng, buf_size, buf);
+	/* no error to return: stop rather than hand back a buffer that was not filled */
+	if (ccrng_generate(rng, buf_size, buf) != 0) {
+		os_crash("arc4random: unable to generate random bytes");
+	}
 }
 
 void
@@ -109,8 +112,13 @@ arc4random_uniform(uint32_t upper_bound)
 {
 	uint64_t rand;
 
+	if (upper_bound < 2)
+		return 0;
+
 	arc4_init();
-	ccrng_uniform(rng, upper_bound, &rand);
+	if (ccrng_uniform(rng, upper_bound, &rand) != 0) {
+		os_crash("arc4random: unable to generate random bytes");
+	}
 
 	return (uint32_t)rand;
 }
