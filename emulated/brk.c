@@ -45,7 +45,14 @@
 
 static int sbrk_needs_init = TRUE;
 static vm_size_t sbrk_region_size = 4*1024*1024; /* Well, what should it be? */
+#ifdef __LP64__
+/* A low address, as on macOS: Squeak looks for its heap above sbrk(0). In an
+ * x86_64 program on an arm64 host, Linux picks one with no room above it.
+ * Another address is used if this one is taken. */
+static vm_address_t sbrk_curbrk = 0x110000000;
+#else
 static vm_address_t sbrk_curbrk;
+#endif
 
 void *sbrk(int size)
 {
@@ -59,6 +66,7 @@ void *sbrk(int size)
 		ret =  vm_allocate(mach_task_self(), &sbrk_curbrk, sbrk_region_size,
 				  VM_MAKE_TAG(VM_MEMORY_SBRK)|TRUE);
 		if (ret != KERN_SUCCESS) {
+			sbrk_curbrk = 0;
 			errno = ENOMEM;
 			return((void *)-1);
 		}
