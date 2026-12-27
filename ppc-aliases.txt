@@ -33,6 +33,12 @@ _vfscanf _vfscanf$LDBL128
 _vprintf _vprintf$LDBL128
 _vscanf _vscanf$LDBL128
 _vsprintf _vsprintf$LDBL128
+___snprintf_chk ___snprintf_chk$LDBL128
+___snprintf_object_size_chk ___snprintf_object_size_chk$LDBL128
+___sprintf_chk ___sprintf_chk$LDBL128
+___sprintf_object_size_chk ___sprintf_object_size_chk$LDBL128
+___vsnprintf_chk ___vsnprintf_chk$LDBL128
+___vsprintf_chk ___vsprintf_chk$LDBL128
 _vsscanf _vsscanf$LDBL128
 _fwprintf _fwprintf$LDBL128
 _fwscanf _fwscanf$LDBL128
