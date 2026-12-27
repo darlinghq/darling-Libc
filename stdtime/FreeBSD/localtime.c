@@ -2426,9 +2426,8 @@ time2sub(struct tm *const tmp,
 		else	hi = (time_t) FLT_MAX;
 		lo = -hi;
 	} else {
-		lo = 1;
-		for (i = 0; i < (int) TYPE_BIT(time_t) - 1; ++i)
-			lo *= 2;
+		/* the smallest and the largest value; doubling a signed number until it overflows is undefined, and GCC uses that */
+		lo = (time_t) ((uintmax_t) 1 << (TYPE_BIT(time_t) - 1));
 		hi = -(lo + 1);
 	}
 	for ( ; ; ) {
