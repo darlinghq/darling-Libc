@@ -310,12 +310,17 @@ static bool
 is_unionstack(int fd)
 {
 #ifdef __APPLE__
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(DARLING)
+	/*
+	 * Darling has no union mounts and never reports MNT_UNION. Asking costs
+	 * a dozen system calls for each directory that is opened, and requests
+	 * to the program that serves the volume for a mounted disk image.
+	 */
 	struct statfs stbuf;
 
 	if (fstatfs(fd, &stbuf) == 0)
 		return ((stbuf.f_flags & MNT_UNION) != 0);
-#endif /* TARGET_OS_OSX */
+#endif /* TARGET_OS_OSX && !DARLING */
 	return (false);
 #else /* !__APPLE__ */
         /*
